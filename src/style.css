@@ -520,8 +520,56 @@ main[data-empty="true"] > #panes {
 .start-recent {
   margin-top: 26px;
 }
-.start-recent[hidden] {
+.start-recent[hidden],
+.start-contents[hidden] {
   display: none;
+}
+/* With a library open the start page is its contents (start-contents.js):
+   a wider column from the top, the actions on one row, a few recent notes
+   above the folders. */
+#home.with-library {
+  place-items: start center;
+}
+#home.with-library .start-page {
+  width: min(100%, 620px);
+  padding: 4vh 0 8vh;
+}
+#home.with-library .start-page > p {
+  display: none;
+}
+#home.with-library .start-actions {
+  flex-flow: row wrap;
+  margin-top: 22px;
+}
+#home.with-library .start-actions button {
+  width: auto;
+  min-height: 36px;
+  padding: 6px 12px;
+  gap: 10px;
+  font-size: 13px;
+}
+.start-contents {
+  margin-top: 26px;
+}
+.start-contents h2 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.start-contents .ix-list {
+  margin: 0;
+  font-size: 14px;
+}
+.start-contents .ix-title {
+  cursor: pointer;
+  text-decoration: none;
+}
+/* Pages the index leaves out: a quiet group, as in the library tree. */
+.start-contents .ix-item[data-kind="group"] > .ix-row > .ix-title {
+  color: var(--ix-muted);
+  font-size: 0.9em;
+  font-weight: 400;
 }
 .start-recent-head {
   display: flex;

@@ -7,6 +7,7 @@ import {
   readingWeight,
   bodyFontWeight,
   emphasisWeight,
+  serifWeights,
   subsetFontCss,
 } from "./typography.js";
 import exportCSS from "./export.css?raw";
@@ -206,7 +207,9 @@ export async function exportNote(format, { doc, toc = false }) {
     );
     const wght = readingWeight({ weight: rawWeight || 400 });
     const staticWeight = bodyFontWeight(wght);
-    const boldWeight = emphasisWeight(wght);
+    const serif = typeface === "serif" ? serifWeights(wght) : null;
+    const boldWeight = serif ? serif.strong.weight : emphasisWeight(wght);
+    const headingWeight = serif ? serif.heading.weight : boldWeight;
     const navHtml = format === "html" && toc ? headingList(host) || null : null;
     const usedText = host.textContent + (navHtml ? t("目录") : "");
     // The serif pairing always embeds its Latin faces; its Chinese faces (one per
@@ -214,7 +217,9 @@ export async function exportNote(format, { doc, toc = false }) {
     const notoSubsets =
       typeface === "serif"
         ? subsetFontCss(
-            serifFaceCss(useBuiltInCjk ? [wght, boldWeight] : []),
+            serifFaceCss(
+              useBuiltInCjk ? [serif.body, serif.strong, serif.heading] : [],
+            ),
             usedText,
           )
         : useBuiltInCjk
@@ -224,8 +229,8 @@ export async function exportNote(format, { doc, toc = false }) {
     const fontWeightCss =
       `\n.katex .cjk_fallback{font-family:${family}}` +
       (useBuiltInCjk
-        ? `\nbody{font-family:${family};font-weight:${wght}} h1,h2,h3,h4,h5,h6,strong,b,th,summary{font-weight:${boldWeight}}`
-        : `\nbody{font-family:${family};font-weight:${staticWeight};font-variation-settings:"wght" ${wght}} h1,h2,h3,h4,h5,h6,strong,b,th,summary{font-weight:${boldWeight};font-variation-settings:"wght" ${boldWeight}} pre,.katex{font-variation-settings:normal}`);
+        ? `\nbody{font-family:${family};font-weight:${wght}} strong,b,th,summary{font-weight:${boldWeight}} h1,h2,h3,h4,h5,h6{font-weight:${headingWeight}}`
+        : `\nbody{font-family:${family};font-weight:${staticWeight};font-variation-settings:"wght" ${wght}} strong,b,th,summary{font-weight:${boldWeight};font-variation-settings:"wght" ${boldWeight}} h1,h2,h3,h4,h5,h6{font-weight:${headingWeight};font-variation-settings:"wght" ${headingWeight}} pre,.katex{font-variation-settings:normal}`);
     const readingStyle = ["relaxed", "standard", "compact"].includes(
       document.documentElement.dataset.readingStyle,
     )

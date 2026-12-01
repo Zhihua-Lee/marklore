@@ -1,6 +1,11 @@
 import { t } from "../desktop/i18n.mjs";
 import { icon } from "./icons.js";
-import { readingWeight, bodyFontWeight, emphasisWeight } from "./typography.js";
+import {
+  readingWeight,
+  bodyFontWeight,
+  emphasisWeight,
+  serifWeights,
+} from "./typography.js";
 import { applySerifFaces } from "./reading-fonts.js";
 import { desktopSettingsMarkup } from "./desktop-settings.js";
 import { aiSettingsMarkup } from "./ai-settings.js";
@@ -163,14 +168,20 @@ export function applyAppearance(settings, typoLab = null) {
     effectiveTypeface === "book";
   const staticCjk = staticStack || lab.oldChineseFont;
   const weight = staticCjk ? bodyFontWeight(targetWeight) : targetWeight;
-  const boldWeight = emphasisWeight(staticCjk ? weight : targetWeight);
+  const serif = effectiveTypeface === "serif" ? serifWeights(weight) : null;
+  const boldWeight = serif
+    ? serif.strong.weight
+    : emphasisWeight(staticCjk ? weight : targetWeight);
   root.style.setProperty("--note-weight", String(weight));
   root.style.setProperty("--note-wght", String(targetWeight));
   root.style.setProperty("--strong-weight", String(boldWeight));
   root.style.setProperty("--inline-code-weight", String(targetWeight));
   // Real font weights only. A weight jump should never make all math bold.
-  root.style.setProperty("--heading-weight", String(boldWeight));
-  if (effectiveTypeface === "serif") applySerifFaces([weight, boldWeight]);
+  root.style.setProperty(
+    "--heading-weight",
+    String(serif ? serif.heading.weight : boldWeight),
+  );
+  if (serif) applySerifFaces([serif.body, serif.strong, serif.heading]);
   $("#weight-note").textContent = staticCjk
     ? t("系统字体非可变字体，细微浓度不明显")
     : effectiveTypeface === "serif"

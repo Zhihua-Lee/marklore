@@ -10,6 +10,7 @@ import {
   emphasisWeight,
   fluidFactor,
   noteSize,
+  serifWeights,
   subsetFontCss,
 } from "../src/typography.js";
 
@@ -96,15 +97,16 @@ test("fluid note size scales smoothly between 1366px and 1920px viewports", () =
   );
 });
 
-test("auto weight reads 100 heavier for the serif pairing; chosen steps stay as chosen", () => {
-  for (const [dpr, theme, base] of [
-    [1, "light", 450],
-    [2, "light", 400],
-    [3.5, "dark", 400],
+test("auto weight reads 100 heavier for the serif pairing, 150 lighter on dark; chosen steps stay as chosen", () => {
+  for (const [dpr, theme, base, serif] of [
+    [1, "light", 450, 550],
+    [2, "light", 400, 500],
+    [1, "dark", 400, 350],
+    [3.5, "dark", 400, 350],
   ]) {
     assert.equal(
       readingWeight({ weight: "auto", dpr, theme, typeface: "serif" }),
-      base + 100,
+      serif,
     );
     assert.equal(
       readingWeight({ weight: "auto", dpr, theme, typeface: "balanced" }),
@@ -112,4 +114,14 @@ test("auto weight reads 100 heavier for the serif pairing; chosen steps stay as 
     );
   }
   assert.equal(readingWeight({ weight: 400, dpr: 2, typeface: "serif" }), 400);
+});
+
+test("serif strong text and headings take their own Latin and Chinese offsets", () => {
+  assert.deepEqual(serifWeights(500), {
+    body: { weight: 500, cjk: 600 },
+    strong: { weight: 650, cjk: 825 },
+    heading: { weight: 625, cjk: 800 },
+  });
+  assert.deepEqual(serifWeights(350).strong, { weight: 500, cjk: 675 });
+  assert.equal(serifWeights(700).strong.cjk, 900);
 });

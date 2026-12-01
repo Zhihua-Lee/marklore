@@ -722,16 +722,17 @@ test("bundled variable Noto Sans SC renders real variable weights 300-550 and ga
     }
 
     const autoState = await inspect(page);
-    // Serif pairing: auto reads 100 heavier (550 at DPR <= 1.25 light).
+    // Serif pairing: auto reads 100 heavier (550 at DPR <= 1.25 light);
+    // strong text +150, headings +125 (typography.js serifWeights).
     expect(autoState.varWeight).toBe(550);
     expect(autoState.varWght).toBe(550);
-    expect(autoState.strongVar).toBe(750);
+    expect(autoState.strongVar).toBe(700);
     expect(autoState.pWeight).toBe("550");
     expect(autoState.pVariation).toBe("normal");
-    expect(autoState.h2Weight).toBe("750");
-    expect(autoState.strongWeight).toBe("750");
-    expect(autoState.thWeight).toBe("750");
-    expect(autoState.summaryWeight).toBe("750");
+    expect(autoState.h2Weight).toBe("675");
+    expect(autoState.strongWeight).toBe("700");
+    expect(autoState.thWeight).toBe("700");
+    expect(autoState.summaryWeight).toBe("700");
 
     const autoFonts = await probeCjkFonts(page);
     expect(
@@ -802,9 +803,10 @@ test("bundled variable Noto Sans SC renders real variable weights 300-550 and ga
       await page.locator("#appearance-close").click();
       await page.locator("#theme").click();
       const darkThemeState = await inspect(page);
-      expect(darkThemeState.varWeight).toBe(500);
-      expect(darkThemeState.varWght).toBe(500);
-      expect(darkThemeState.strongVar).toBe(700);
+      // A dark page sets the serif pairing 150 lighter (350), strong +150.
+      expect(darkThemeState.varWeight).toBe(350);
+      expect(darkThemeState.varWght).toBe(350);
+      expect(darkThemeState.strongVar).toBe(500);
     }
     await ctx.close();
   }

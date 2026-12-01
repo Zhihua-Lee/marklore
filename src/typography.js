@@ -14,9 +14,33 @@ export function readingWeight({
   if (WEIGHT_STEPS.includes(n)) return n;
   if (autoRule === "v064") return 400;
   // Source Serif is lighter than the sans faces at the same nominal weight
-  // (measured against the previous default): auto reads 100 heavier.
-  const lift = typeface === "serif" ? 100 : 0;
-  return (dpr <= 1.25 && theme !== "dark" ? 450 : 400) + lift;
+  // (measured against the previous default): auto reads 100 heavier, and
+  // 150 lighter again on a dark page, where light strokes spread (chosen by
+  // eye with the serif tuning page, 2026-12-01).
+  if (typeface === "serif")
+    return theme === "dark"
+      ? 400 + 100 - SERIF_DARK_DROP
+      : (dpr <= 1.25 ? 450 : 400) + 100;
+  return dpr <= 1.25 && theme !== "dark" ? 450 : 400;
+}
+
+// The serif pairing's weights from its body weight. Source Serif darkens
+// faster than Noto Serif SC as the weight rises (both strokes thicken in
+// Latin, mostly the verticals in Song), so strong text and headings take
+// their own offsets per script. Each is a CSS weight step whose Chinese face
+// is pinned to its own weight (reading-fonts.js).
+export const SERIF_DARK_DROP = 150;
+export const SERIF_OFFSETS = Object.freeze({
+  body: { latin: 0, cjk: 100 },
+  strong: { latin: 150, cjk: 325 },
+  heading: { latin: 125, cjk: 300 },
+});
+export function serifWeights(body) {
+  const at = (role) => ({
+    weight: body + SERIF_OFFSETS[role].latin,
+    cjk: Math.min(900, body + SERIF_OFFSETS[role].cjk),
+  });
+  return { body: at("body"), strong: at("strong"), heading: at("heading") };
 }
 
 // Keep static CJK faces on CSS 400 for weights below 500 so `450` / `auto` never

@@ -636,7 +636,9 @@ test("Settings opens libraries to AI and connects assistants with one button", a
   await expect(page.locator("#toast")).toHaveText(
     "已连接 Codex：在它新开的会话里就能使用 Marklore",
   );
-  await row("claude").getByRole("button", { name: "改为连接这个" }).click();
+  await row("claude")
+    .getByRole("button", { name: "改连当前 Marklore" })
+    .click();
   await expect(row("claude")).toContainText("已连接");
   await row("claude").getByRole("button", { name: "断开" }).click();
   await expect(row("claude")).toContainText("未连接");

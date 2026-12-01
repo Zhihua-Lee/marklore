@@ -113,7 +113,7 @@ export function wireAiSettings({ api, getRoots, getSettings, change, report }) {
       actions.append(b);
     };
     if (c.state === "none") button(t("连接"), true);
-    if (c.state === "other") button(t("改为连接这个"), true);
+    if (c.state === "other") button(t("改连当前 Marklore"), true);
     if (c.state === "ok" || c.state === "other") button(t("断开"), false);
     item.append(text, actions);
     return item;

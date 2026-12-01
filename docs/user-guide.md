@@ -113,7 +113,7 @@ Marklore 的笔记就是普通的 `.md` 文件，AI 工具可以直接读写。�
 不想让 AI 直接改文件时，可以把 Marklore 作为 MCP 服务器加到 AI 工具里（Claude Code、Codex、Claude Desktop 等）。AI 只能读取你开放的笔记库，并且只能**提议**：修改要你在 Marklore 里审阅、接受之后才会写入。
 
 1. 打开 `设置 → AI 助手`，在“AI 可以读取的笔记库”中打开要开放的笔记库。没打开的笔记库，以及不参与搜索的文件夹、隐藏文件夹，AI 都读不到。
-2. 在“连接 AI 助手”中，Claude Code 或 Codex 旁边点“连接”，Marklore 会把自己写进它的设置；之后它**新开的会话**就能用 Marklore（已经开着的会话要重开）。每一行都显示连接状态和正在使用的会话数；Marklore 换了位置（例如装了新版本到别处）时会提示“已不在原处”，点“改为连接这个”即可。其他工具点“复制配置”得到 JSON，按那个工具的说明添加。服务器就是 Marklore 程序本身，不联网，也不需要另装软件。
+2. 在“连接 AI 助手”中，Claude Code 或 Codex 旁边点“连接”，Marklore 会把自己写进它的设置；之后它**新开的会话**就能用 Marklore（已经开着的会话要重开）。每一行都显示连接状态和正在使用的会话数；Marklore 换了位置（例如装了新版本到别处）时会提示“已不在原处”，点“改连当前 Marklore”即可。其他工具点“复制配置”得到 JSON，按那个工具的说明添加。服务器就是 Marklore 程序本身，不联网，也不需要另装软件。
 3. 在 AI 工具里正常提要求，例如“把《计划》里的截止日期改到周四”。AI 知道你在 Marklore 里开着哪篇笔记、选中了哪段文字，所以也可以直接说“把我选中的这段改短”。
 4. AI 不会自己发现你审完了它的提议，需要时在它的对话里说一声。例外：在终端里用 `claude --dangerously-load-development-channels server:marklore` 启动的 Claude Code 会立刻收到。这是 Claude Code 的研究预览功能，每次启动要确认一次提示；Claude 桌面版里的 Claude Code 不能这样启动。
 

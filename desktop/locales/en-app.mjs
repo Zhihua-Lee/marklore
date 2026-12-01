@@ -584,7 +584,7 @@ export default {
   未连接: "Not connected",
   "未连接 · 这台电脑上没有找到它": "Not connected · not found on this computer",
   连接: "Connect",
-  改为连接这个: "Connect this one",
+  "改连当前 Marklore": "Connect this Marklore instead",
   断开: "Disconnect",
   "已连接 {name}：在它新开的会话里就能使用 Marklore":
     "{name} connected: its new sessions can use Marklore",

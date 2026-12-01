@@ -1711,6 +1711,54 @@ main[data-empty="true"] > #panes {
 :is(.note-section.section-hover, .note-section.section-focus) > .section-rail {
   --section-guide: color-mix(in srgb, var(--accent) 55%, transparent);
 }
+/* A thematic break that ends a top-level section, after at least one other
+   block (`rail-join`, set by markdown.js), closes that section's guide
+   line: the line bends with a small radius into the break. Only there: a
+   break mid-section or in a nested one (which may close a longer stretch
+   than its own section) stays a plain break. On hover the tint runs round
+   the bend and fades out along the start of the break. */
+.prose > .note-section.rail-join:not(.collapsed) > .section-rail::before {
+  box-sizing: border-box;
+  width: calc(0.5px - var(--section-axis));
+  border-radius: 0 0 0 var(--rail-bend);
+  border: solid var(--section-guide);
+  border-width: 0 0 1px 1px;
+  background: none;
+  transition: border-color 120ms ease;
+}
+.prose > .note-section.rail-join {
+  --rail-bend: 6px;
+}
+.prose
+  > .note-section.rail-join
+  > .section-body
+  > hr:nth-last-child(1 of :not(.anchor-only)) {
+  position: relative;
+  overflow: visible;
+}
+.prose
+  > .note-section.rail-join
+  > .section-body
+  > hr:nth-last-child(1 of :not(.anchor-only))::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 6em;
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--accent) 55%, transparent),
+    transparent
+  );
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+.prose
+  > .note-section.rail-join:is(.section-hover, .section-focus)
+  > .section-body
+  > hr:nth-last-child(1 of :not(.anchor-only))::after {
+  opacity: 1;
+}
 .note-section.collapsed {
   --section-marker: var(--accent);
   --section-guide: color-mix(in srgb, var(--accent) 45%, transparent);

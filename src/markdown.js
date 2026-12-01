@@ -1398,6 +1398,21 @@ function markTitle(state) {
 // The text of a section's block count (shown when it is folded).
 export const sectionSummary = (count) =>
   count === 1 ? t("1 块") : t("{count} 块", { count });
+// A top-level section whose last block is a thematic break, after at least
+// one other block, ends its guide line in that break (style.css).
+export function markRailJoin(section) {
+  const body = section.querySelector(":scope > .section-body");
+  const blocks = body
+    ? [...body.children].filter((c) => !c.classList.contains("anchor-only"))
+    : [];
+  const last = blocks.at(-1);
+  section.classList.toggle(
+    "rail-join",
+    blocks.length > 1 &&
+      last.tagName === "HR" &&
+      !last.classList.contains("footnotes-sep"),
+  );
+}
 // What else renders a note: a block rendered under other settings is not
 // the same.
 export const renderSettings = (source) =>
@@ -1898,6 +1913,8 @@ function finishNote(
     }
   }
   flushAnchors();
+  for (const child of fragment.children)
+    if (child.classList.contains("note-section")) markRailJoin(child);
   // Count rendered blocks bottom-up once; scrolling and hovering need no work.
   for (const section of [
     ...fragment.querySelectorAll(".note-section"),

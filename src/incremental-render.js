@@ -27,6 +27,7 @@ import {
   renderParts,
   renderSettings,
   sectionSummary,
+  markRailJoin,
 } from "./markdown.js";
 import { tableChanged } from "./table-layout.js";
 
@@ -495,6 +496,11 @@ export function createIncrementalRender({ cache }) {
         );
         if (summary) summary.textContent = sectionSummary(count);
       }
+    // Whether the top-level section around still ends in a break.
+    let top = parent.closest?.(".note-section");
+    while (top?.parentElement?.closest(".note-section"))
+      top = top.parentElement.closest(".note-section");
+    if (top) markRailJoin(top);
     return finish(doc, text, container, model, plan, {
       last,
       removed,

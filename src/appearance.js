@@ -5,6 +5,7 @@ import {
   bodyFontWeight,
   emphasisWeight,
   serifWeights,
+  serifEmphasisLift,
 } from "./typography.js";
 import { applySerifFaces } from "./reading-fonts.js";
 import { desktopSettingsMarkup } from "./desktop-settings.js";
@@ -168,7 +169,17 @@ export function applyAppearance(settings, typoLab = null) {
     effectiveTypeface === "book";
   const staticCjk = staticStack || lab.oldChineseFont;
   const weight = staticCjk ? bodyFontWeight(targetWeight) : targetWeight;
-  const serif = effectiveTypeface === "serif" ? serifWeights(weight) : null;
+  const serif =
+    effectiveTypeface === "serif"
+      ? serifWeights(
+          weight,
+          serifEmphasisLift({
+            weight: settings.weight,
+            dpr: typeof devicePixelRatio === "number" ? devicePixelRatio : 1,
+            theme: settings.theme,
+          }),
+        )
+      : null;
   const boldWeight = serif
     ? serif.strong.weight
     : emphasisWeight(staticCjk ? weight : targetWeight);

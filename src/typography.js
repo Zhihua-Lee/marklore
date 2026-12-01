@@ -16,10 +16,12 @@ export function readingWeight({
   // Source Serif is lighter than the sans faces at the same nominal weight
   // (measured against the previous default): auto reads 100 heavier, and
   // 150 lighter again on a dark page, where light strokes spread (chosen by
-  // eye with the serif tuning page, 2026-12-01).
+  // eye with the serif tuning page, 2026-12-01). From 2x up text is drawn
+  // with greyscale smoothing and light strokes hardly spread, so a dark page
+  // drops only 50 (chosen by eye on a 3.5x display, 2026-12-01).
   if (typeface === "serif")
     return theme === "dark"
-      ? 400 + 100 - SERIF_DARK_DROP
+      ? 400 + 100 - (dpr >= 2 ? SERIF_DARK_DROP_HIDPI : SERIF_DARK_DROP)
       : (dpr <= 1.25 ? 450 : 400) + 100;
   return dpr <= 1.25 && theme !== "dark" ? 450 : 400;
 }
@@ -30,16 +32,27 @@ export function readingWeight({
 // their own offsets per script. Each is a CSS weight step whose Chinese face
 // is pinned to its own weight (reading-fonts.js).
 export const SERIF_DARK_DROP = 150;
+export const SERIF_DARK_DROP_HIDPI = 50;
+// Auto weight on a dark page at 2x and up: strong text and headings sit one
+// step further above the body, or they hardly stand out (owner, 2026-12-01).
+export const serifEmphasisLift = ({ weight, dpr, theme }) => {
+  const n = Number(weight);
+  const chosen = n === 600 || WEIGHT_STEPS.includes(n);
+  return !chosen && theme === "dark" && dpr >= 2 ? 50 : 0;
+};
 export const SERIF_OFFSETS = Object.freeze({
   body: { latin: 0, cjk: 100 },
   strong: { latin: 150, cjk: 325 },
   heading: { latin: 125, cjk: 300 },
 });
-export function serifWeights(body) {
-  const at = (role) => ({
-    weight: body + SERIF_OFFSETS[role].latin,
-    cjk: Math.min(900, body + SERIF_OFFSETS[role].cjk),
-  });
+export function serifWeights(body, lift = 0) {
+  const at = (role) => {
+    const up = role === "body" ? 0 : lift;
+    return {
+      weight: body + SERIF_OFFSETS[role].latin + up,
+      cjk: Math.min(900, body + SERIF_OFFSETS[role].cjk + up),
+    };
+  };
   return { body: at("body"), strong: at("strong"), heading: at("heading") };
 }
 

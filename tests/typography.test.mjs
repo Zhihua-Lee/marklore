@@ -11,6 +11,7 @@ import {
   fluidFactor,
   noteSize,
   serifWeights,
+  serifEmphasisLift,
   subsetFontCss,
 } from "../src/typography.js";
 
@@ -102,7 +103,9 @@ test("auto weight reads 100 heavier for the serif pairing, 150 lighter on dark; 
     [1, "light", 450, 550],
     [2, "light", 400, 500],
     [1, "dark", 400, 350],
-    [3.5, "dark", 400, 350],
+    [1.5, "dark", 400, 350],
+    [2, "dark", 400, 450],
+    [3.5, "dark", 400, 450],
   ]) {
     assert.equal(
       readingWeight({ weight: "auto", dpr, theme, typeface: "serif" }),
@@ -124,4 +127,18 @@ test("serif strong text and headings take their own Latin and Chinese offsets", 
   });
   assert.deepEqual(serifWeights(350).strong, { weight: 500, cjk: 675 });
   assert.equal(serifWeights(700).strong.cjk, 900);
+  assert.deepEqual(serifWeights(450, 50), {
+    body: { weight: 450, cjk: 550 },
+    strong: { weight: 650, cjk: 825 },
+    heading: { weight: 625, cjk: 800 },
+  });
+  for (const [weight, dpr, theme, lift] of [
+    ["auto", 3.5, "dark", 50],
+    ["auto", 2, "dark", 50],
+    ["auto", 1.5, "dark", 0],
+    ["auto", 3.5, "light", 0],
+    [450, 3.5, "dark", 0],
+    [600, 3.5, "dark", 0],
+  ])
+    assert.equal(serifEmphasisLift({ weight, dpr, theme }), lift);
 });

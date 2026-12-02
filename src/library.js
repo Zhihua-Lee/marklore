@@ -293,8 +293,14 @@ export function createLibrary({
     fold(openUnlisted.has(key));
     return [toggle, entries];
   }
+  // How many entries each folder had when last listed (by path, lower
+  // case): shown on its row while closed, never read for it.
+  const knownCounts = new Map();
   async function fillFolder(details, entry, children) {
     const indexFile = children.find((child) => child.index);
+    const entryCount = children.filter((child) => !child.index).length;
+    knownCounts.set(pathKey(details.dataset.path), entryCount);
+    details.firstChild.dataset.count = String(entryCount);
     if (indexFile) showIndexButton(details, indexFile.path);
     else {
       delete details.dataset.index;
@@ -372,6 +378,12 @@ export function createLibrary({
       // Sub-pages: under the note, folded like a folder.
       const page = element("div", "page");
       const row = element("div", "page-row");
+      let subPages = 0;
+      for (let j = i + 1; j < children.length; j++) {
+        if (!children[j].listed || children[j].depth <= depth) break;
+        subPages++;
+      }
+      row.dataset.count = String(subPages);
       const twisty = element("button", "page-twisty");
       const pages = element("div", "pages");
       pages.setAttribute("role", "group");
@@ -727,6 +739,8 @@ export function createLibrary({
       entry.title && entry.title !== entry.name
         ? `${entry.title}\n${entry.path}`
         : entry.path;
+    const known = knownCounts.get(pathKey(entry.path));
+    if (known != null && !outside) summary.dataset.count = String(known);
     details.append(summary);
     markExcluded(details, excludedNow());
     // A folder with an index file: a button on its row (shown on hover and

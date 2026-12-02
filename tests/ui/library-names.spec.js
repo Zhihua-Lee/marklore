@@ -187,9 +187,10 @@ test("the tree shows a note by its heading, its file named otherwise unified fro
   const first = tree(page).locator(
     'button.file[data-name="第一章_集合与映射.md"]',
   );
-  // The name alone; the file in the tooltip (its path).
+  // The name alone; its path kept on the row (shown in a tooltip when cut short).
   await expect(first).toHaveText("第一章：集合与映射");
-  await expect(first).toHaveAttribute("title", /第一章_集合与映射\.md$/);
+  await expect(first).toHaveAttribute("data-path", /第一章_集合与映射\.md$/);
+  await expect(first).not.toHaveAttribute("title", /.*/);
   await expect(first.locator(".file-name")).toHaveCount(0);
   // No mark in the tree: the sidebar stays quiet while reading.
   await expect(tree(page).locator(".name-mark")).toHaveCount(0);

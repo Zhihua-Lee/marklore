@@ -4,6 +4,7 @@ import { excludedBy } from "../desktop/excluded.mjs";
 import { renderMarkdown, loadMath, mayContainMath } from "./markdown.js";
 import { movedPathOf } from "../desktop/link-rewrite.mjs";
 import { icon } from "./icons.js";
+import { clipped, wireTreeTip } from "./tree-tip.js";
 import { attach as attachAutoscroll } from "./drag-autoscroll.js";
 import { isIndexName } from "../desktop/folder-index.mjs";
 import {
@@ -170,7 +171,8 @@ export function createLibrary({
     for (const button of $("#tree").querySelectorAll(
       ".file, .text-note-name",
     )) {
-      if (current && button.title.toLowerCase() === current)
+      const path = button.dataset.path ?? button.title;
+      if (current && path.toLowerCase() === current)
         button.setAttribute("aria-current", "page");
       else button.removeAttribute("aria-current");
     }
@@ -344,7 +346,7 @@ export function createLibrary({
       const b = document.createElement("button");
       b.className = "file";
       b.dataset.name = child.name;
-      b.title = child.path;
+      b.dataset.path = child.path;
       // A note is shown by its name (its leading heading), its file in the
       // tooltip; a file named otherwise is unified from the row's menu or
       // the index page, with no mark in the tree. An index file, and a note
@@ -361,9 +363,10 @@ export function createLibrary({
       if (child.missing) {
         b.dataset.missing = t("{count} 项不存在", { count: child.missing });
         const count = element("span", "tree-missing", String(child.missing));
-        count.title = t("{count} 项不存在，打开目录页修复", {
+        count.dataset.tip = t("{count} 项不存在，打开目录页修复", {
           count: child.missing,
         });
+        count.setAttribute("aria-label", count.dataset.tip);
         b.append(count);
       }
       b.onclick = run(async () =>
@@ -592,7 +595,7 @@ export function createLibrary({
   // The row of this path in the rebuilt tree (its folders load a moment
   // later), focused.
   const rowPath = (el) =>
-    el?.matches("summary") ? el.parentElement.dataset.path : el?.title;
+    el?.matches("summary") ? el.parentElement.dataset.path : el?.dataset.path;
   async function focusRow(path) {
     for (let i = 0; i < 40; i++) {
       const again = [
@@ -645,6 +648,41 @@ export function createLibrary({
   }
   const unlistedMessage = (name) =>
     t("“{name}”未列入目录，请先把它拖进目录", { name });
+  // Where a path is in its library, for people: the library's name and
+  // the path inside it, never the drive path.
+  function libraryPath(path) {
+    const root = browsingRoots()
+      .filter((r) => within(path, r.path))
+      .sort((a, b) => b.path.length - a.path.length)[0];
+    if (!root) return path.split(/[\\/]/).pop();
+    const inside = path.slice(root.path.replace(/[\\/]+$/, "").length);
+    return (root.name + inside).replace(/\\/g, "/");
+  }
+  // A row cut short: its full title and where it is, on hover or focus. A
+  // folder whose index names it otherwise shows that name too.
+  wireTreeTip({
+    tree: $("#tree"),
+    describe: (el) => {
+      if (el.matches(".tree-missing"))
+        return { anchor: el, title: el.dataset.tip };
+      if (el.matches("button.file")) {
+        const text = el.querySelector(".file-title");
+        if (!text || !clipped(text)) return null;
+        return {
+          anchor: el,
+          title: text.textContent,
+          path: libraryPath(el.dataset.path),
+        };
+      }
+      const details = el.parentElement;
+      if (!clipped(el) && !el.dataset.title) return null;
+      return {
+        anchor: el,
+        title: el.dataset.title || details.dataset.name,
+        path: libraryPath(details.dataset.path),
+      };
+    },
+  });
   // Alt+↑/↓ on a listed entry: the same move by keyboard, past the entry
   // before or after it at its level.
   $("#tree").addEventListener("keydown", (event) => {
@@ -735,10 +773,9 @@ export function createLibrary({
     details.dataset.name = entry.name;
     const summary = document.createElement("summary");
     summary.textContent = entry.name;
-    summary.title =
-      entry.title && entry.title !== entry.name
-        ? `${entry.title}\n${entry.path}`
-        : entry.path;
+    // Its index's title, when named otherwise, in the row's tooltip.
+    if (entry.title && entry.title !== entry.name)
+      summary.dataset.title = entry.title;
     const known = knownCounts.get(pathKey(entry.path));
     if (known != null && !outside) summary.dataset.count = String(known);
     details.append(summary);
@@ -865,7 +902,7 @@ export function createLibrary({
         c.matches("input, .folder-index-open")
           ? ""
           : c.matches("summary")
-            ? `<summary|${c.title}|${c.dataset.note || ""}|${c.textContent}>`
+            ? `<summary|${c.dataset.title || ""}|${c.dataset.note || ""}|${c.textContent}>`
             : c.matches("details:not([open])")
               ? `[${c.className}|${c.dataset.path}|${c.firstChild?.textContent}]`
               : `<${c.tagName}|${c.className}|${c.title}|${c.dataset.path || ""}|${c.dataset.note || ""}|${c.dataset.listed || ""}|${c.children.length ? shown(c) : c.textContent}>`,
@@ -926,7 +963,7 @@ export function createLibrary({
   // A row of the tree as a key that survives a rebuild, and back.
   function rowKey(el) {
     if (!el || !$("#tree").contains(el)) return null;
-    if (el.matches("button.file")) return "file|" + pathKey(el.title);
+    if (el.matches("button.file")) return "file|" + pathKey(el.dataset.path);
     const summary = el.closest("details.folder > summary");
     if (summary) return "folder|" + pathKey(summary.parentElement.dataset.path);
     return null;
@@ -939,7 +976,7 @@ export function createLibrary({
         : $("#tree").querySelectorAll("details.folder > summary");
     const row = [...rows].find((el) =>
       kind === "file"
-        ? pathKey(el.title) === path
+        ? pathKey(el.dataset.path) === path
         : pathKey(el.parentElement.dataset.path) === path,
     );
     row?.focus({ preventScroll: true });
@@ -1272,7 +1309,7 @@ export function createLibrary({
     // The parent's row, found again after an index was started.
     const parentRow = () => {
       const row = [...$("#tree").querySelectorAll("button.file")].find(
-        (el) => el.title === under.path,
+        (el) => el.dataset.path === under.path,
       );
       return row?.closest(".page") || row;
     };
@@ -1628,7 +1665,7 @@ export function createLibrary({
       folder: folder.dataset.id,
       folderPath: folder.dataset.path,
       name: isFolder ? details.dataset.name : target.dataset.name,
-      path: isFolder ? details.dataset.path : target.title,
+      path: isFolder ? details.dataset.path : target.dataset.path,
       directory: isFolder,
     };
   }
@@ -1774,7 +1811,7 @@ export function createLibrary({
     const details = folderOf(target);
     const folder = isFolder ? parentFolderOf(details) : details;
     const name = isFolder ? details.dataset.name : target.dataset.name;
-    const at = isFolder ? details.dataset.path : target.title;
+    const at = isFolder ? details.dataset.path : target.dataset.path;
     const unsaved = unsavedUnder(at);
     if (unsaved.length) {
       report(t("{name} 有未保存的修改，请先保存或关闭", { name: unsaved[0] }));
@@ -1831,14 +1868,14 @@ export function createLibrary({
       const own = folder && file.dataset.indexName;
       return [
         [t("打开"), () => file.click()],
-        [t("复制链接"), () => copyLink(file.title)],
+        [t("复制链接"), () => copyLink(file.dataset.path)],
         null,
         [
           t("新建子页"),
           run(() =>
             create(folder, "note", {
               name: file.dataset.indexName,
-              path: file.title,
+              path: file.dataset.path,
             }),
           ),
           !own,

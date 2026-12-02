@@ -894,15 +894,19 @@ test("breadcrumbs connect index views upward and notes with sibling switcher and
     menu.locator('[role="menuitem"][aria-current="true"]'),
   ).toContainText("第一部分 基础");
 
-  // Library tree keeps showing disk folder name while its tooltip holds the display name.
+  // Library tree keeps showing disk folder name while its tooltip holds the
+  // display name and where it is in the library (no drive path).
   const part1Tree = page.locator(
     '#tree details.folder[data-path="C:/Lib/Part1"] > summary',
   );
   await expect(part1Tree).toHaveText(/Part1/);
-  await expect(part1Tree).toHaveAttribute(
-    "title",
-    "第一部分 基础\nC:/Lib/Part1",
-  );
+  await expect(part1Tree).toHaveAttribute("data-title", "第一部分 基础");
+  await part1Tree.hover();
+  const tip = page.locator("#tree-tip");
+  await expect(tip).toBeVisible();
+  await expect(tip).toContainText("第一部分 基础");
+  await expect(tip.locator(".tree-tip-path")).toHaveText(/\/Part1$/);
+  await expect(tip).not.toContainText("C:");
 
   // Escape closes menu and restores focus; segment Enter opens target in same index tab.
   await page.keyboard.press("Escape");

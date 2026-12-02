@@ -213,3 +213,52 @@ test("widening the sidebar eats the blank margin first, held where the reading c
     await prose.evaluate((el) => el.getBoundingClientRect().width),
   ).toBeCloseTo(before, 0);
 });
+
+test("a row cut short shows its full title and where it is in the library; a row shown whole shows nothing", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await setup(page);
+  const tip = page.getByRole("tooltip");
+  const long = tree(page).locator('button.file[data-name="第一章.md"]');
+  const short = tree(page).locator('button.file[data-name="第二章.md"]');
+  // No native tooltip with the drive path.
+  await expect(long).not.toHaveAttribute("title", /.*/);
+  await short.hover();
+  await page.waitForTimeout(700);
+  await expect(tip).toBeHidden();
+  await long.hover();
+  // Not at once: after half a second.
+  await page.waitForTimeout(250);
+  await expect(tip).toBeHidden();
+  await expect(tip).toBeVisible();
+  await expect(tip.locator(".tree-tip-title")).toHaveText(
+    "第一章 实数与极限的严格定义及其在分析中的作用",
+  );
+  await expect(tip.locator(".tree-tip-path")).toHaveText("KB/第一章.md");
+  await expect(long).toHaveAttribute("aria-describedby", "tree-tip");
+  const look = await tip.evaluate((el) => {
+    const style = getComputedStyle(el);
+    const path = getComputedStyle(el.querySelector(".tree-tip-path"));
+    return [style.fontSize, style.maxWidth, style.borderRadius, path.fontSize];
+  });
+  expect(look).toEqual(["12px", "360px", "8px", "11px"]);
+  // Below the row, 8 px from it.
+  const [row, at] = [await long.boundingBox(), await tip.boundingBox()];
+  expect(Math.round(at.y - (row.y + row.height))).toBe(8);
+  // Gone on leaving, and on a key.
+  await page.mouse.move(900, 400);
+  await expect(tip).toBeHidden();
+  await long.hover();
+  await expect(tip).toBeVisible();
+  await page.keyboard.press("Shift");
+  await expect(tip).toBeHidden();
+  // At once on keyboard focus.
+  await short.focus();
+  await page.keyboard.press("ArrowDown");
+  await page.mouse.move(900, 400);
+  await long.focus();
+  await expect(tip).toBeVisible();
+  await long.blur();
+  await expect(tip).toBeHidden();
+});

@@ -35,6 +35,16 @@ async function setup(page, { settings = {}, note = false } = {}) {
           roots: [{ id: "r", name: "KB", path: KB }],
           settings: { sidebar: true, ...settings },
         }),
+        openChild: async (id, name) => {
+          window.mock.opened = name;
+          return {
+            id: name,
+            name,
+            path: "C:/kb/" + name,
+            version: "1",
+            text: "# " + name,
+          };
+        },
         list: async (id) => {
           window.mock.lists.push(id);
           return id === "ex"
@@ -261,4 +271,73 @@ test("a row cut short shows its full title and where it is in the library; a row
   await expect(tip).toBeVisible();
   await long.blur();
   await expect(tip).toBeHidden();
+});
+
+test("the tree by keyboard: up and down, right opens or goes in, left closes or goes up, Enter opens", async ({
+  page,
+}) => {
+  await setup(page);
+  const focused = () =>
+    page.evaluate(() => {
+      const el = document.activeElement;
+      return el.matches("summary")
+        ? "folder:" + el.parentElement.dataset.name
+        : el.dataset.name || el.className;
+    });
+  await page.locator("#file-filter").focus();
+  await page.keyboard.press("ArrowDown");
+  expect(await focused()).toBe("folder:KB");
+  await page.keyboard.press("ArrowDown");
+  expect(await focused()).toBe("_目录.md");
+  await page.keyboard.press("ArrowDown");
+  expect(await focused()).toBe("第一章.md");
+  // A note with sub-pages: ← folds them, → unfolds, → again goes in.
+  await page.keyboard.press("ArrowLeft");
+  const chapter = tree(page).locator(".page", {
+    has: page.locator('button.file[data-name="第一章.md"]'),
+  });
+  await expect(chapter).toHaveClass(/closed/);
+  await page.keyboard.press("ArrowDown");
+  expect(await focused()).toBe("第二章.md");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowRight");
+  await expect(chapter).not.toHaveClass(/closed/);
+  await page.keyboard.press("ArrowRight");
+  expect(await focused()).toBe("1.1.md");
+  await page.keyboard.press("ArrowRight");
+  expect(await focused()).toBe("1.2.md");
+  // ← on a row without anything open goes to the row it is under.
+  await page.keyboard.press("ArrowLeft");
+  expect(await focused()).toBe("1.1.md");
+  await page.keyboard.press("ArrowLeft");
+  await expect(
+    tree(page).locator(".page", {
+      has: page.locator(':scope > .page-row > button.file[data-name="1.1.md"]'),
+    }),
+  ).toHaveClass(/closed/);
+  await page.keyboard.press("ArrowLeft");
+  expect(await focused()).toBe("第一章.md");
+  // A folder: → opens it, → goes in; ← back up, ← closes.
+  await page.keyboard.press("End");
+  expect(await focused()).toBe("folder:习题");
+  await page.keyboard.press("ArrowRight");
+  await expect(tree(page).getByText("习题一")).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  expect(await focused()).toBe("1.md");
+  await page.keyboard.press("ArrowLeft");
+  expect(await focused()).toBe("folder:习题");
+  await page.keyboard.press("ArrowLeft");
+  await expect(tree(page).getByText("习题一")).toBeHidden();
+  await page.keyboard.press("Home");
+  expect(await focused()).toBe("folder:KB");
+  // Enter opens a note.
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  expect(await focused()).toBe("第二章.md");
+  await page.keyboard.press("Enter");
+  await expect
+    .poll(() => page.evaluate(() => window.mock.opened))
+    .toBe("第二章.md");
 });

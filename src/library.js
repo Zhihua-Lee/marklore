@@ -1220,6 +1220,105 @@ export function createLibrary({
         Math.min(buttons.length - 1, at + (event.key === "ArrowDown" ? 1 : -1))
       ].focus();
   });
+  // The tree by keyboard: ↑/↓ from row to row (Home/End to the ends), →
+  // opens a closed row or goes to the first entry inside, ← closes an open
+  // row or goes to the row it is under. Enter is the row's own: it opens a
+  // note and folds a folder.
+  const treeRows = () =>
+    [
+      ...$("#tree").querySelectorAll(
+        "button.file, details.folder > summary, .tree-unlisted",
+      ),
+    ].filter((el) => el.getClientRects().length);
+  // What a row opens and closes: a folder, a note's sub-pages, the entries
+  // its index does not list. Null for a note without sub-pages.
+  function foldOf(row) {
+    if (row.matches("summary")) {
+      const details = row.parentElement;
+      return {
+        own: details,
+        inside: details,
+        open: details.open,
+        set: (open) => (details.open = open),
+      };
+    }
+    if (row.matches(".tree-unlisted")) {
+      const open = row.getAttribute("aria-expanded") === "true";
+      return {
+        own: row,
+        inside: row.nextElementSibling,
+        open,
+        set: (to) => to !== open && row.click(),
+      };
+    }
+    const page = row.parentElement.matches(".page-row")
+      ? row.parentElement.parentElement
+      : null;
+    if (!page) return null;
+    const closed = page.classList.contains("closed");
+    return {
+      own: page,
+      inside: page,
+      open: !closed,
+      set: (open) =>
+        open === closed &&
+        page.querySelector(":scope > .page-row > .page-twisty").click(),
+    };
+  }
+  function parentRowOf(row) {
+    const box = (foldOf(row)?.own || row).parentElement;
+    if (box.matches("details.folder")) return box.firstElementChild;
+    if (box.matches(".pages"))
+      return box.previousElementSibling.querySelector(":scope > .file");
+    if (box.matches(".tree-unlisted-entries"))
+      return box.previousElementSibling;
+    return null;
+  }
+  const KEYS = [
+    "ArrowUp",
+    "ArrowDown",
+    "ArrowLeft",
+    "ArrowRight",
+    "Home",
+    "End",
+  ];
+  $("#tree").addEventListener("keydown", (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+      return;
+    if (!KEYS.includes(event.key)) return;
+    const rows = treeRows();
+    const at = rows.indexOf(event.target);
+    if (at < 0) return;
+    event.preventDefault();
+    const go = (el) => {
+      if (!el) return;
+      el.focus({ preventScroll: true });
+      el.scrollIntoView({ block: "nearest" });
+    };
+    const row = rows[at];
+    if (event.key === "ArrowUp") return go(rows[at - 1]);
+    if (event.key === "ArrowDown") return go(rows[at + 1]);
+    if (event.key === "Home") return go(rows[0]);
+    if (event.key === "End") return go(rows.at(-1));
+    const fold = foldOf(row);
+    if (event.key === "ArrowRight") {
+      if (!fold) return;
+      if (!fold.open) return fold.set(true);
+      const next = rows[at + 1];
+      if (next && fold.inside.contains(next) && next !== row) go(next);
+      return;
+    }
+    if (fold?.open) return fold.set(false);
+    go(parentRowOf(row));
+  });
+  // ↓ from the empty search box goes into the tree.
+  filterBox.addEventListener("keydown", (event) => {
+    if (filterBox.value.trim() || event.key !== "ArrowDown") return;
+    const first = treeRows()[0];
+    if (!first) return;
+    event.preventDefault();
+    first.focus();
+  });
   // Ctrl+Shift+F: the search box, with a short selection as the query.
   function focusSearch(text = "") {
     filterBox.focus();

@@ -7,6 +7,7 @@ import {
   saved,
   onenoteIndex,
   onenotePages,
+  unfoldAll,
 } from "./index-view-setup.js";
 
 // The index view's structure at a glance (src/folder-index-view.css) on a
@@ -14,8 +15,10 @@ import {
 // heads, the second level as the body, deeper levels smaller and quieter,
 // equal steps in, one line per entry, counts on folded entries; and
 // dragging an entry near the reader's edge scrolls it.
-const open = (page, settings = {}) =>
-  setup(page, settings, onenoteIndex, { folder: onenotePages });
+const open = async (page, settings = {}) => {
+  await setup(page, settings, onenoteIndex, { folder: onenotePages });
+  await unfoldAll(page);
+};
 const looks = (page, title) =>
   item(page, title).evaluate((el) => {
     const row = el.querySelector(":scope > .ix-row");
@@ -46,25 +49,27 @@ for (const theme of ["light", "dark"])
       const chapter = await looks(page, "1 希尔伯特空间");
       const section = await looks(page, "1.2 完备性");
       const example = await looks(page, "例：L² 空间");
-      // Each level smaller (or lighter) than the one above.
-      expect(part.size).toBeGreaterThan(chapter.size);
-      expect(part.weight).toBeGreaterThan(chapter.weight);
-      expect(chapter.weight).toBeGreaterThan(section.weight);
-      expect(section.size).toBeGreaterThan(example.size);
-      expect(example.color).not.toBe(chapter.color);
-      // Every level steps in by the same amount: its arrow under its
-      // parent's title.
-      expect(Math.abs(chapter.arrow - part.left)).toBeLessThan(1.5);
-      expect(Math.abs(section.arrow - chapter.left)).toBeLessThan(1.5);
-      expect(Math.abs(example.arrow - section.left)).toBeLessThan(1.5);
-      // Rows of a level keep one height; a new part has space above it.
+      // The interface face: level 1 15px 600, deeper 14px 400; level 3 and
+      // below muted.
+      expect([part.size, part.weight]).toEqual([15, 600]);
+      expect([chapter.size, chapter.weight]).toEqual([14, 400]);
+      expect([section.size, section.weight]).toEqual([14, 400]);
+      expect([example.size, example.weight]).toEqual([14, 400]);
+      expect(section.color).not.toBe(chapter.color);
+      expect(example.color).toBe(section.color);
+      // Every level steps in by the same 22px column.
+      expect(Math.abs(chapter.arrow - part.arrow - 22)).toBeLessThan(1);
+      expect(Math.abs(section.arrow - chapter.arrow - 22)).toBeLessThan(1);
+      expect(Math.abs(example.arrow - section.arrow - 22)).toBeLessThan(1);
+      // Rows of a level keep one height, at least 32px; the parts follow
+      // each other without extra space.
       const next = await looks(page, "1.3 正交基");
       const neighbour = await looks(page, "1.1 内积与范数");
       expect(Math.abs(next.height - neighbour.height)).toBeLessThan(1);
+      expect(part.height).toBeGreaterThanOrEqual(31.5);
       const last = await looks(page, "3 狄拉克符号");
       const second = await looks(page, "第二部分 波动力学");
-      expect(second.top - (last.top + last.height)).toBeGreaterThan(6);
-      expect(second.top - (last.top + last.height)).toBeLessThan(11);
+      expect(second.top - (last.top + last.height)).toBeLessThan(1);
       // The first sentence: muted, smaller, on one line.
       const excerpt = await row(page, "1.1 内积与范数")
         .locator(".ix-excerpt")
@@ -80,10 +85,10 @@ for (const theme of ["light", "dark"])
       expect(excerpt.color).not.toBe(chapter.color);
       expect(excerpt.wrap).toBe("nowrap");
     }
-    // A flat list (no levels) keeps body-size titles.
+    // A flat list (no levels): its entries are level 1.
     const flat = await looks(page, "常用公式");
-    const chapter = await looks(page, "1 希尔伯特空间");
-    expect(flat.size).toBe(chapter.size);
+    const part = await looks(page, "第一部分 数学基础");
+    expect(flat.size).toBe(part.size);
   });
 
 test("a folded entry says how many pages it holds", async ({ page }) => {
@@ -485,6 +490,8 @@ async function mountFolderTree(
             outline: true,
             richEdit: true,
             editSplit: false,
+            // One line per row: rows of a level share one height.
+            indexExcerpt: "hover",
           },
         }),
         list: async (id) => listForDir(id),
@@ -658,7 +665,7 @@ for (const opts of [
     width: 520,
   },
 ]) {
-  test(`fold triangle aligns within 1 px of title first-line center (${opts.name})`, async ({
+  test(`fold chevron aligns within 1 px of title first-line center (${opts.name})`, async ({
     page,
   }) => {
     await mountFolderTree(page, opts);
@@ -678,10 +685,9 @@ for (const opts of [
           ).toBeAttached();
         }
       }
-      // Verify folded level-1 state: steady half-line (~0.5em) gap between all level-1 entries (±0.5 px), equal pitch (±0.5 px), and equal row heights.
+      // Folded to level 1: the level-1 rows follow each other without extra space, at an equal pitch and equal heights.
       const folded = await measureAlignment(page);
-      expect(folded.level1Gap).toBeGreaterThan(5);
-      expect(folded.level1Gap).toBeLessThan(11);
+      expect(Math.abs(folded.level1Gap)).toBeLessThanOrEqual(0.5);
       const l1Folded = folded.rows.filter(
         (r) =>
           r.level === 1 && (!r.missing || opts.width >= 800 || mode === "read"),
@@ -715,9 +721,9 @@ for (const opts of [
           Math.abs(r.deltaY),
           `${mode} folded ${r.label}`,
         ).toBeLessThanOrEqual(1);
-        const maxExtra = r.level === 1 && !r.hasTwisty ? 7 : 6;
+        const maxRow = 33;
         if (!r.missing || opts.width >= 800 || mode === "read") {
-          expect(r.rowHeight - r.titleHeight).toBeLessThanOrEqual(maxExtra);
+          expect(r.rowHeight).toBeLessThanOrEqual(maxRow);
         }
       }
 
@@ -781,7 +787,7 @@ for (const opts of [
         (r) => r.label === "例题：上确界计算",
       );
       const afterMixed = expanded.rows.find(
-        (r) => r.level === 1 && r.rowTop > note3Row.rowBottom,
+        (r) => r.level === 1 && r.rowTop >= note3Row.rowBottom - 0.5,
       );
       expect(
         Math.abs(mixedRow.rowTop - algRow.rowBottom - folded.level1Gap),
@@ -856,13 +862,10 @@ for (const opts of [
         if (r.railOffsetX !== null) {
           expect(Math.abs(r.railOffsetX)).toBeLessThanOrEqual(1);
         }
-        // Normal single-line rows stay snug around their title; only wrapped missing repairs may grow.
-        const maxExtra = r.level === 1 && !r.hasTwisty ? 7 : 6;
+        // Single-line rows keep the 32px row; only wrapped missing repairs may grow.
+        const maxRow = 33;
         if (!r.missing || opts.width >= 800 || mode === "read") {
-          expect(
-            r.rowHeight - r.titleHeight,
-            `${mode} ${r.label}`,
-          ).toBeLessThanOrEqual(maxExtra);
+          expect(r.rowHeight, `${mode} ${r.label}`).toBeLessThanOrEqual(maxRow);
         }
       }
       // Collapse all levels back to level 1 before switching mode.
@@ -871,10 +874,10 @@ for (const opts of [
   });
 }
 
-test("same typography for a page in a flat index and in a nested one, and equal folded level-1 pitch with loose notes", async ({
+test("typography by level in a nested and a flat index, and equal folded level-1 pitch with loose notes", async ({
   page,
 }) => {
-  // 1. Nested written root: FolderA pages at level 2 (15.2px/500), heads at level 1 (16.72px/600), non-heads at level 1 (15.2px/500).
+  // 1. Nested written root: level-1 rows 15px/600 (heads and loose pages alike), FolderA pages at level 2 14px/400.
   await mountFolderTree(page, {
     rootIndexed: true,
     withExcerpts: true,
@@ -884,12 +887,12 @@ test("same typography for a page in a flat index and in a nested one, and equal 
   const nestedHead = nestedMetrics.rows.find((r) => r.label === "数学分析笔记");
   const nestedPage = nestedMetrics.rows.find((r) => r.label === "分析 第 1 节");
   const nestedLoose = nestedMetrics.rows.find((r) => r.label === "缺失页面");
-  expect(nestedHead.fontSize).toBeCloseTo(16.72, 1);
-  expect(nestedHead.fontWeight).toBe(750);
-  expect(nestedPage.fontSize).toBeCloseTo(15.2, 1);
-  expect(nestedPage.fontWeight).toBe(500);
-  expect(nestedLoose.fontSize).toBeCloseTo(15.2, 1);
-  expect(nestedLoose.fontWeight).toBe(500);
+  expect(nestedHead.fontSize).toBe(15);
+  expect(nestedHead.fontWeight).toBe(600);
+  expect(nestedPage.fontSize).toBe(14);
+  expect(nestedPage.fontWeight).toBe(400);
+  expect(nestedLoose.fontSize).toBe(15);
+  expect(nestedLoose.fontWeight).toBe(600);
 
   // 2. Generated root with folders (heads) + loose root notes (non-heads): when folded, all level-1 rows have equal pitch (±0.5 px).
   await mountFolderTree(page, {
@@ -905,16 +908,16 @@ test("same typography for a page in a flat index and in a nested one, and equal 
   const genL1 = genFolded.rows.filter((r) => r.level === 1);
   const genHead = genL1.find((r) => r.label === "数学分析笔记");
   const genLoose = genL1.find((r) => r.label === "普通一级笔记");
-  expect(genHead.fontSize).toBeCloseTo(16.72, 1);
-  expect(genHead.fontWeight).toBe(750);
-  expect(genLoose.fontSize).toBeCloseTo(15.2, 1);
-  expect(genLoose.fontWeight).toBe(500);
+  expect(genHead.fontSize).toBe(15);
+  expect(genHead.fontWeight).toBe(600);
+  expect(genLoose.fontSize).toBe(15);
+  expect(genLoose.fontWeight).toBe(600);
   const genPitches = genL1.slice(1).map((r, i) => r.rowTop - genL1[i].rowTop);
   expect(Math.max(...genPitches) - Math.min(...genPitches)).toBeLessThanOrEqual(
     0.5,
   );
 
-  // 3. FolderA's own flat index: its pages have the exact same size & weight as under the root.
+  // 3. FolderA's own flat index: its pages are level 1 there, with the level-1 face.
   await mountFolderTree(page, {
     rootIndexed: true,
     withExcerpts: true,
@@ -923,8 +926,8 @@ test("same typography for a page in a flat index and in a nested one, and equal 
   });
   const flatMetrics = await measureAlignment(page);
   const flatPage = flatMetrics.rows.find((r) => r.label === "分析 第 1 节");
-  expect(flatPage.fontSize).toBe(nestedPage.fontSize);
-  expect(flatPage.fontWeight).toBe(nestedPage.fontWeight);
+  expect(flatPage.fontSize).toBe(nestedHead.fontSize);
+  expect(flatPage.fontWeight).toBe(nestedHead.fontWeight);
 });
 
 for (const theme of ["light", "dark"]) {
@@ -953,3 +956,83 @@ for (const theme of ["light", "dark"]) {
     });
   });
 }
+
+test("an index of more than 12 entries opens with every group folded; a short one opens level 1", async ({
+  page,
+}) => {
+  await setup(page, {}, onenoteIndex, { folder: onenotePages });
+  const groups = page.locator("#content .ix-list > .ix-item[aria-expanded]");
+  expect(await groups.count()).toBeGreaterThan(1);
+  await expect(
+    page.locator("#content .ix-list > .ix-item[aria-expanded='true']"),
+  ).toHaveCount(0);
+  // A folded group says how many pages it holds.
+  await expect(
+    row(page, "第二部分 波动力学").locator(".ix-count"),
+  ).toBeVisible();
+  // The folds the reader sets are kept as before.
+  await row(page, "第二部分 波动力学").locator(".ix-twisty").click();
+  await expect(item(page, "第二部分 波动力学")).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+
+  await setup(page);
+  await expect(item(page, "第一章 实数")).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  await expect(row(page, "1.2 确界原理")).toBeVisible();
+});
+
+for (const theme of ["light", "dark"])
+  test(`first sentences under the title, or on the row while pointed at (${theme})`, async ({
+    page,
+  }) => {
+    await setup(page, { theme });
+    const chapter = row(page, "第一章 实数");
+    const excerpt = chapter.locator(".ix-excerpt");
+    const box = (locator) =>
+      locator.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return { top: r.top, bottom: r.bottom, left: r.left };
+      });
+    // Below (the default): a second line, starting under the title.
+    const title = await box(chapter.locator(".ix-title"));
+    const below = await box(excerpt);
+    expect(below.top).toBeGreaterThanOrEqual(title.bottom - 1);
+    expect(Math.abs(below.left - title.left)).toBeLessThan(1);
+    await page.mouse.move(5, 5);
+    await page.screenshot({ path: `.local/ixdesign/below-${theme}.png` });
+
+    // On hover: on the title's row, hidden until pointed at.
+    await page.evaluate(() =>
+      document.documentElement.setAttribute("data-index-excerpt", "hover"),
+    );
+    const opacity = () =>
+      excerpt.evaluate((el) => Number(getComputedStyle(el).opacity));
+    expect(await opacity()).toBe(0);
+    const rowBefore = await box(chapter);
+    const inline = await box(excerpt);
+    expect(inline.top).toBeLessThan(title.bottom);
+    await chapter.hover();
+    await expect.poll(opacity).toBe(1);
+    expect((await box(chapter)).top).toBe(rowBefore.top);
+    await page.screenshot({ path: `.local/ixdesign/hover-${theme}.png` });
+  });
+
+test("Read mode shows no name marks, and a missing page's repairs only on its row pointed at", async ({
+  page,
+}) => {
+  await setup(page);
+  await expect(page.locator("#content .ix-row > .name-mark")).toHaveCount(0);
+  const missing = row(page, "2.2 单调有界定理");
+  const repairs = missing.locator(".ix-repair");
+  const opacity = () =>
+    repairs.evaluate((el) => Number(getComputedStyle(el).opacity));
+  await page.mouse.move(5, 5);
+  expect(await opacity()).toBe(0);
+  await missing.hover();
+  await expect.poll(opacity).toBe(1);
+  await page.screenshot({ path: ".local/ixdesign/missing-hover.png" });
+});

@@ -102,6 +102,7 @@ export const appearanceMarkup = `
     `
     ${row("navigation-scope", t("导航范围"), `<select id="navigation-scope"><option value="all">${t("全部笔记")}</option><option value="current">${t("仅当前笔记")}</option></select>`)}
     ${row("show-breadcrumb", t("显示路径导航"), '<input id="show-breadcrumb" type="checkbox" class="switch">', t("在笔记与目录页上方显示所属笔记库与层级路径"))}
+    ${row("index-excerpt", t("目录页摘要"), `<select id="index-excerpt"><option value="below">${t("显示在标题下方")}</option><option value="hover">${t("悬停时显示")}</option></select>`, t("目录页每一页的开头一句"))}
     ${row("history-buttons", t("前进 / 后退按钮"), `<select id="history-buttons"><option value="hidden">${t("隐藏")}</option><option value="visible">${t("显示")}</option></select>`, t("隐藏后仍可用鼠标侧键或 Alt+← / →"))}
     ${row("link-preview-mode", t("链接预览"), `<select id="link-preview-mode"><option value="hover">${t("悬停（克制，默认）")}</option><option value="ctrl">${t("按住 Ctrl 悬停")}</option><option value="off">${t("关")}</option></select>`, t("指针停留片刻才打开；按着鼠标或刚选过文字时不打开"))}
     ${row("smooth-scroll", t("平滑滚动"), `<select id="smooth-scroll"><option value="off">${t("关")}</option><option value="touchpad">${t("仅触控板")}</option><option value="all">${t("触控板、滚轮与滚动条")}</option></select>`, t("速度更均匀，跟手稍慢"))}`,
@@ -154,6 +155,7 @@ export function applyAppearance(settings, typoLab = null) {
   root.dataset.columnWidth = settings.columnWidth || "fixed";
   root.dataset.tableStyle = settings.tableStyle;
   root.dataset.tableWidth = settings.tableWidth;
+  root.dataset.indexExcerpt = settings.indexExcerpt;
   root.style.setProperty("--navigation-size", settings.navigationSize + "px");
   root.style.setProperty("--tab-size", settings.tabSize + "px");
   const targetWeight = readingWeight({
@@ -249,6 +251,7 @@ export function applyAppearance(settings, typoLab = null) {
   $("#table-width").value = settings.tableWidth;
   $("#navigation-scope").value = settings.navigationScope;
   $("#show-breadcrumb").checked = settings.showBreadcrumb;
+  $("#index-excerpt").value = settings.indexExcerpt;
   $("#history-buttons").value = settings.showHistoryButtons
     ? "visible"
     : "hidden";
@@ -585,6 +588,8 @@ export function wireAppearance(
     change({ navigationScope: event.target.value });
   $("#show-breadcrumb").onchange = (event) =>
     change({ showBreadcrumb: event.target.checked });
+  $("#index-excerpt").onchange = (event) =>
+    change({ indexExcerpt: event.target.value });
   $("#history-buttons").onchange = (event) =>
     change({ showHistoryButtons: event.target.value === "visible" });
   $("#edit-split").onchange = (event) =>

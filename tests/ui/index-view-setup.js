@@ -296,3 +296,15 @@ export async function saved(page) {
     .toBeGreaterThan(before);
   return page.evaluate(() => window.mock.saved.at(-1).text);
 }
+// Every folded entry unfolded, top down (an index of more than 12 entries
+// opens with every group folded): the full list, as specs that measure or
+// drag through it expect.
+export async function unfoldAll(page) {
+  for (let i = 0; i < 400; i++) {
+    const closed = page
+      .locator("#content .ix-item.closed:visible > .ix-row > .ix-twisty")
+      .first();
+    if (!(await closed.count())) return;
+    await closed.click();
+  }
+}

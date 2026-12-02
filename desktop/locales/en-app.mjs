@@ -770,4 +770,8 @@ export default {
   显示路径导航: "Show breadcrumb",
   在笔记与目录页上方显示所属笔记库与层级路径:
     "Show the library path above notes and index views",
+  目录页摘要: "Index page excerpts",
+  显示在标题下方: "Below the title",
+  悬停时显示: "On hover",
+  目录页每一页的开头一句: "The first sentence of each page on an index page",
 };

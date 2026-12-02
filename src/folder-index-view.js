@@ -84,6 +84,8 @@ const localHref = (href) => href && !/^([a-z][a-z0-9+.-]*:|#)/i.test(href);
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 // Level-by-level expansion stops cleanly if the next level adds more rows.
 const MAX_NEXT_ROWS = 300;
+// An index with more entries than this opens with every group folded.
+export const FOLD_ALL_OVER = 12;
 
 export function createIndexView({
   api,
@@ -570,6 +572,10 @@ export function createIndexView({
         state: stateOf(doc),
         first: true,
         visibleNotes: [],
+        foldAll:
+          info?.status === "ready" &&
+          info.children.filter((c) => !c.index && !isIndexName(c.name)).length >
+            FOLD_ALL_OVER,
       };
       if (info?.status === "ready") {
         const items = info.children
@@ -649,6 +655,7 @@ export function createIndexView({
       state: stateOf(doc),
       first: true,
       visibleNotes: [],
+      foldAll: scan.entries.length > FOLD_ALL_OVER,
     };
     for (const run of scan.runs) {
       const list = runNode(context, run);
@@ -927,11 +934,14 @@ export function createIndexView({
     }
 
     const fKey = foldKey({ name: entryName, href, title: name }, scopeKey);
-    // Default: two levels open on first open (level-1 entries and top-level
+    // Default on first open: an index of more than 12 entries starts with
+    // every group folded (a long list opened in full loses the reader);
+    // otherwise two levels open (level-1 entries and top-level
     // own note hierarchies start open; level-2+ subfolders and nested
     // subfolder items start closed and load lazily).
     const defaultClosed =
-      level >= 2 && (nested || Boolean(doc.generated) || isFolder);
+      context.foldAll ||
+      (level >= 2 && (nested || Boolean(doc.generated) || isFolder));
     const closed = expandable ? isEntryClosed(doc, fKey, defaultClosed) : false;
 
     let rail = null;
@@ -967,8 +977,9 @@ export function createIndexView({
         : name) + (written ? "\n" + written : "");
     row.append(title);
 
+    // The mark for a file named otherwise: an Edit-mode repair, never in Read.
     if (
-      isOwnFolder &&
+      rowEdit &&
       canUnify() &&
       info?.folderId &&
       child &&
@@ -1299,6 +1310,7 @@ export function createIndexView({
             : child.name;
           row.append(link);
           if (
+            edit &&
             canUnify() &&
             info.folderId &&
             !child.directory &&
@@ -1366,6 +1378,9 @@ export function createIndexView({
     });
     pending = null;
     rerender(doc);
+    // An entry moved under one that starts folded (a long index starts with
+    // every group folded) stays in sight: its new parents unfold.
+    if (result.line != null) reveal(result.line);
     if (scrollTop != null && scroller()) scroller().scrollTop = scrollTop;
     if (refocus) {
       if (result.line != null) {

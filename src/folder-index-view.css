@@ -1,61 +1,49 @@
-/* The index view (folder-index-view.js): the folder's pages set like a
-   book's contents on the notebook page. The structure is read by type and
-   space, not by colour: top-level entries are section heads (larger,
-   heavier, space above each group), the second level is the body, deeper
-   levels are smaller and quieter. Every level steps in by the same amount,
-   its arrow under its parent's title, on a guide line down from the
-   parent's arrow. One line per entry: the page's first sentence is muted
-   and cut to the line. Editing controls show on the row pointed at or
+/* The index view (folder-index-view.js): the folder's pages as a contents
+   list on the notebook page. The list is chrome inside the reading column:
+   the interface face at fixed sizes (level 1 15px 600, deeper 14px 400),
+   while the note's own headings and prose stay in the reading face. The
+   structure is read by type and space, not by colour: one 22px column per
+   level, its chevron on the guide line down from the parent's chevron. A
+   folded group shows how many pages it holds. The page's first sentence
+   shows under its title, or on the row while pointed at (Settings →
+   Navigation). Editing and repair controls show on the row pointed at or
    focused; the accent marks only where something will happen. */
 .ix-list,
 .ix-footer {
-  --ix-arrow: 18px;
-  /* Between the arrow and the title; a level steps in by arrow + gap. */
-  --ix-gap: 8px;
-  --ix-pad: 2px;
-  --ix-guide: color-mix(in srgb, var(--reading-ink) 17%, transparent);
-  --ix-muted: color-mix(in srgb, var(--reading-ink) 58%, var(--reading-paper));
-  --ix-soft: color-mix(in srgb, var(--reading-ink) 88%, var(--reading-paper));
-  --ix-quiet: color-mix(in srgb, var(--reading-ink) 76%, var(--reading-paper));
+  --ix-arrow: 22px;
+  /* A level steps in by arrow + gap: the child's chevron under the middle
+     of the column after its parent's. */
+  --ix-gap: 0px;
+  /* Between the chevron and the title. */
+  --ix-space: 6px;
+  --ix-pad: 0px;
+  --ix-guide: var(--line);
+  --ix-muted: var(--muted);
+  --ix-soft: var(--ink);
+  --ix-quiet: var(--muted);
   margin: 0.6em 0 1em;
-  font-size: 0.95em;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 14px;
   line-height: 1.45;
-}
-/* Light text on a dark page reads heavier, which flattens the weights:
-   the deeper levels step down more in ink. */
-:root[data-theme="dark"] :is(.ix-list, .ix-footer) {
-  --ix-guide: color-mix(in srgb, var(--reading-ink) 15%, transparent);
-  --ix-soft: color-mix(in srgb, var(--reading-ink) 80%, var(--reading-paper));
-  --ix-quiet: color-mix(in srgb, var(--reading-ink) 66%, var(--reading-paper));
 }
 .ix-item {
   outline: none;
 }
 .ix-row {
-  --ix-title-size: 1;
+  /* The title's size: the chevron centres on its first line. */
+  --ix-size: 14px;
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--ix-gap);
-  padding: 2px 6px 2px var(--ix-pad);
-  border-radius: 6px;
+  column-gap: var(--ix-space);
+  min-height: 32px;
+  padding: 5px 4px 5px var(--ix-pad);
+  border-radius: 4px;
   box-sizing: border-box;
 }
-/* A section head: a level-1 entry that heads a group (a folder or a page
-   with sub-pages). Every level-1 row keeps the same height and the same
-   half-line space above it (except the first), so folding or unfolding a
-   group never shifts rows above or adds extra gap around it; children rows
-   stay tight. */
 .ix-list > .ix-item > .ix-row {
-  min-height: calc(1.595em + 4px);
-}
-.ix-list > .ix-item[aria-expanded] > .ix-row {
-  --ix-title-size: 1.1;
-}
-.ix-list > .ix-item:not([aria-expanded]) > .ix-row {
-  padding-block: calc(2px + 0.0725em);
-}
-.ix-list > .ix-item:not(:first-child) {
-  margin-top: 0.5em;
+  --ix-size: 15px;
 }
 .ix-row:hover {
   background: var(--hover);
@@ -64,24 +52,20 @@
   background: var(--hover);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent);
 }
-/* Folding, as a note's sections fold (style.css .fold, .section-rail): the
-   same triangle on the guide line's axis, the same line down the pages
-   under the entry, both of them controls; the entry under the pointer (or
-   whose control has the keys: sections.js) marks its arrow and line with
-   the accent, a folded one its arrow. */
+/* Folding: a chevron on the guide line's axis and the line down the pages
+   under the entry, both of them controls. Muted at rest, ink under the
+   pointer or with the keys (sections.js); a folded entry is not marked by
+   colour, its chevron points right and its count shows. */
 .ix-item[aria-expanded] {
   --section-marker: var(--muted);
-  --section-guide: color-mix(in srgb, var(--reading-ink) 12%, transparent);
+  --section-guide: var(--line);
 }
 .ix-item[aria-expanded]:is(.section-hover, .section-focus) {
-  --section-marker: var(--accent);
-  --section-guide: color-mix(in srgb, var(--accent) 55%, transparent);
-}
-.ix-item.closed {
-  --section-marker: var(--accent);
+  --section-marker: var(--ink);
+  --section-guide: color-mix(in srgb, var(--ink) 35%, transparent);
 }
 .ix-item:focus-visible > .ix-row > .ix-twisty {
-  --section-marker: var(--accent);
+  --section-marker: var(--ink);
 }
 .ix-twisty,
 .ix-twisty-space {
@@ -89,34 +73,22 @@
   flex: none;
   align-self: flex-start;
   width: var(--ix-arrow);
-  height: 24px;
+  height: 22px;
   min-height: 0;
-  /* Centre on the title's first line (half of .ix-list's 1.45 line-height),
-     matching .prose .fold beside headings regardless of row height or wrap. */
-  margin-block: calc(0.725em - 12px);
+  /* Centred on the title's first line. */
+  margin-top: calc((var(--ix-size) * 1.45 - 22px) / 2);
   padding: 0;
   border: 0;
+  border-radius: 4px;
   background: none;
   color: transparent;
   font: inherit;
-  font-size: calc(1em * var(--ix-title-size, 1));
   text-indent: -9999px;
   overflow: hidden;
   cursor: pointer;
 }
 .ix-twisty-space {
   cursor: inherit;
-}
-.ix-twisty::before {
-  content: "";
-  position: absolute;
-  inset: 3px 0;
-  border-radius: 5px;
-  background: transparent;
-  transition: background-color 120ms ease;
-}
-.ix-twisty:is(:hover, :focus-visible)::before {
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 .ix-twisty:hover {
   background: none;
@@ -128,10 +100,15 @@
   top: 50%;
   width: 12px;
   height: 12px;
-  /* The triangle's area centroid, not its bounding box, sits on the axis. */
-  clip-path: polygon(33.333% 20.833%, 83.333% 50%, 33.333% 79.167%);
   background: var(--section-marker);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 2.5 8 6l-3.5 3.5'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 2.5 8 6l-3.5 3.5'/%3E%3C/svg%3E")
+    center / contain no-repeat;
   transform: translate(-50%, -50%) rotate(90deg);
+}
+.ix-twisty:is(:hover, :focus-visible) {
+  --section-marker: var(--ink);
 }
 .ix-item.closed > .ix-row > .ix-twisty::after {
   transform: translate(-50%, -50%) rotate(0deg);
@@ -181,43 +158,27 @@
   display: none;
 }
 
-/* Titles by level: section heads, the body, then smaller and quieter. */
+/* Titles: level 1 15px 600, deeper 14px 400; level 3 and below muted. */
 .ix-title {
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--reading-ink);
-  font-size: calc(1em * var(--ix-title-size, 1));
-  font-weight: 500;
+  color: var(--ink);
+  font-size: var(--ix-size);
+  font-weight: 400;
   font-variation-settings: normal;
 }
-.ix-list > .ix-item[aria-expanded] > .ix-row > .ix-title {
-  font-weight: var(--heading-weight, 600);
-  letter-spacing: 0.01em;
-}
-.ix-item[aria-level="3"] > .ix-row {
-  --ix-title-size: 0.96;
-}
-.ix-item[aria-level="3"] > .ix-row > .ix-title {
-  font-weight: 400;
-}
-.ix-children .ix-children .ix-children .ix-row {
-  --ix-title-size: 0.92;
-}
-.ix-children .ix-children .ix-children .ix-title {
-  font-weight: 400;
+.ix-list > .ix-item > .ix-row > .ix-title {
+  font-weight: 600;
 }
 .prose .ix-children .ix-children a.ix-title:not(:hover) {
-  color: var(--ix-soft);
-}
-.prose .ix-children .ix-children .ix-children a.ix-title:not(:hover) {
   color: var(--ix-quiet);
 }
 .prose a.ix-title,
 #content a.ix-title.link-broken {
-  color: var(--reading-ink);
+  color: var(--ink);
   text-decoration: none;
 }
 .prose a.ix-title:hover {
@@ -225,8 +186,9 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-/* A note whose file is named otherwise (library-index.css .name-mark): the
-   mark sits after the title, centred on its line. */
+/* A note whose file is named otherwise (library-index.css .name-mark), in
+   Edit mode only: the mark sits after the title, centred on its line, and
+   shows on the row pointed at or focused, with the row's other tools. */
 .ix-row > .name-mark {
   align-self: center;
   min-height: 0;
@@ -234,6 +196,16 @@
   padding: 0;
   border: 0;
   background: none;
+  opacity: 0;
+}
+.ix-row:is(:hover, :focus-within) > .name-mark,
+.ix-item:focus-visible > .ix-row > .name-mark {
+  opacity: 1;
+}
+@media (hover: none) {
+  .ix-row > .name-mark {
+    opacity: 1;
+  }
 }
 .ix-row > .name-mark:hover,
 .ix-row > .name-mark:focus-visible {
@@ -243,59 +215,99 @@
 .ix-unlisted-item[data-kind="folder"] > .ix-title::before {
   content: "";
   display: inline-block;
-  width: 0.88em;
-  height: 0.88em;
-  margin-right: 0.36em;
-  vertical-align: -0.14em;
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  vertical-align: -2px;
   background: currentColor;
-  color: var(--ix-muted);
-  opacity: 0.8;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8V5.5A1.5 1.5 0 0 1 4.5 4H9l2 3h8.5A1.5 1.5 0 0 1 21 8.5v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5V8Z'/%3E%3Cpath d='M3 10h18'/%3E%3C/svg%3E")
+  color: var(--muted);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8V5.5A1.5 1.5 0 0 1 4.5 4H9l2 3h8.5A1.5 1.5 0 0 1 21 8.5v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5V8Z'/%3E%3Cpath d='M3 10h18'/%3E%3C/svg%3E")
     center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8V5.5A1.5 1.5 0 0 1 4.5 4H9l2 3h8.5A1.5 1.5 0 0 1 21 8.5v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5V8Z'/%3E%3Cpath d='M3 10h18'/%3E%3C/svg%3E")
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8V5.5A1.5 1.5 0 0 1 4.5 4H9l2 3h8.5A1.5 1.5 0 0 1 21 8.5v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5V8Z'/%3E%3Cpath d='M3 10h18'/%3E%3C/svg%3E")
     center / contain no-repeat;
 }
-/* How many pages a folded entry holds: only while it is folded. */
+/* How many pages a folded entry holds: only while it is folded, at the
+   row's end. */
 .ix-count {
   display: none;
   flex: none;
-  color: var(--ix-muted);
-  font: 400 0.76em/1.2 var(--font-ui);
+  margin-left: auto;
+  padding-right: 2px;
+  color: var(--muted);
+  font: 400 12px/1.2 var(--font-ui);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
 }
 .ix-item.closed > .ix-row > .ix-count {
   display: inline;
 }
-/* The page's first sentence, and text written after the link: a step
-   apart from the title, muted, cut to one line. */
-.ix-excerpt,
+/* Text written after the link: a step apart from the title, muted, cut to
+   one line. */
 .ix-rest {
   flex: 1 1 0;
   min-width: 4em;
-  margin-left: 6px;
+  margin-left: 2px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--ix-muted);
-  font-size: 0.8em;
+  color: var(--muted);
+  font-size: 13px;
 }
-.ix-rest {
-  color: color-mix(in srgb, var(--reading-ink) 70%, var(--reading-paper));
+/* The page's first sentence. Below the title (the default): a second line
+   under it, after everything on the first, at the title's start. */
+.ix-excerpt {
+  flex: 1 0 100%;
+  order: 4;
+  min-width: 0;
+  /* Past the chevron column, under the title. */
+  margin-left: calc(var(--ix-arrow) + var(--ix-space));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+/* On hover: on the title's row, invisible at rest, shown after a moment
+   under the pointer (at once with the keys); the row never moves. */
+:root[data-index-excerpt="hover"] .ix-excerpt {
+  flex: 1 1 0;
+  order: 0;
+  min-width: 4em;
+  margin-left: 6px;
+  font-size: 13px;
+  line-height: inherit;
+  opacity: 0;
+}
+:root[data-index-excerpt="hover"] .ix-row:hover > .ix-excerpt {
+  opacity: 1;
+  transition: opacity 100ms ease 120ms;
+}
+:root[data-index-excerpt="hover"]
+  .ix-item:focus-visible
+  > .ix-row
+  > .ix-excerpt {
+  opacity: 1;
+}
+@media (hover: none) {
+  :root[data-index-excerpt="hover"] .ix-excerpt {
+    display: none;
+  }
 }
 
-/* A missing page: muted red title, a quiet tag, its repairs. */
+/* A missing page: the title in danger, a small tag, its repairs on the row
+   pointed at or focused (always on touch). */
 .ix-item.missing > .ix-row > .ix-title {
-  color: color-mix(in srgb, var(--danger) 72%, var(--reading-ink));
+  color: var(--danger);
 }
 .ix-missing {
   flex: none;
   align-self: center;
-  padding: 1px 6px;
+  padding: 0 6px;
   border-radius: 4px;
-  background: color-mix(in srgb, var(--danger) 10%, transparent);
-  color: color-mix(in srgb, var(--danger) 85%, var(--reading-ink));
-  font: 500 0.72em/1.25 var(--font-ui);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
+  font: 400 11px/16px var(--font-ui);
 }
 .ix-repair {
   display: inline-flex;
@@ -304,15 +316,25 @@
   margin-left: auto;
   margin-block: -2px;
   align-self: center;
+  opacity: 0;
+}
+.ix-row:is(:hover, :focus-within) > .ix-repair,
+.ix-item:focus-visible > .ix-row > .ix-repair {
+  opacity: 1;
+}
+@media (hover: none) {
+  .ix-repair {
+    opacity: 1;
+  }
 }
 .ix-text-button {
   min-height: 0;
-  padding: 1px 7px;
+  padding: 2px 8px;
   border: 0;
-  border-radius: 5px;
+  border-radius: 4px;
   background: none;
-  color: var(--ix-muted);
-  font: 400 0.78em/1.3 var(--font-ui);
+  color: var(--muted);
+  font: 400 12px/1.3 var(--font-ui);
   cursor: pointer;
 }
 .ix-text-button:hover,
@@ -383,9 +405,9 @@
 .ix-row:focus-within > .ix-tools {
   opacity: 1;
 }
-.ix-excerpt + .ix-row-actions,
+:root[data-index-excerpt="hover"] .ix-excerpt + .ix-row-actions,
 .ix-rest + .ix-row-actions,
-.ix-excerpt + .ix-tools,
+:root[data-index-excerpt="hover"] .ix-excerpt + .ix-tools,
 .ix-rest + .ix-tools {
   margin-left: 0;
 }
@@ -452,7 +474,7 @@
 }
 .ix-new-row {
   display: flex;
-  padding: 3px 6px 3px calc(var(--ix-pad) + var(--ix-arrow) + var(--ix-gap));
+  padding: 3px 6px 3px calc(var(--ix-pad) + var(--ix-arrow) + var(--ix-space));
 }
 
 /* Below the list: a new page, and the folder's files not listed. */
@@ -494,8 +516,8 @@
   border: 0;
   background: none;
   color: var(--ix-muted);
-  font: 500 0.8em/1.5 var(--font-ui);
-  letter-spacing: 0.02em;
+  font: 600 12px/1.5 var(--font-ui);
+  letter-spacing: 0.04em;
   cursor: pointer;
 }
 .ix-unlisted-toggle::before {
@@ -532,7 +554,7 @@
   align-items: baseline;
   gap: 8px;
   min-height: 28px;
-  padding: 2px 6px 2px calc(var(--ix-pad) + var(--ix-arrow) + var(--ix-gap));
+  padding: 2px 6px 2px calc(var(--ix-pad) + var(--ix-arrow) + var(--ix-space));
   border-radius: 6px;
 }
 .ix-unlisted-item:hover {
@@ -608,4 +630,16 @@
   .editing-tools
   > .edit-tool-group:not(:has(.edit-history)) {
   display: none;
+}
+
+/* The row's end: the count of a folded entry, then the row's tools; a
+   second-line excerpt after all of them. */
+.ix-count {
+  order: 2;
+}
+.ix-row > :is(.ix-row-actions, .ix-tools, .ix-repair) {
+  order: 3;
+}
+.ix-item.closed > .ix-row > .ix-count ~ :is(.ix-row-actions, .ix-tools) {
+  margin-left: 0;
 }

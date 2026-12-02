@@ -737,6 +737,9 @@ test("the index view shows a note's heading as its name, the file name only when
     window.mock.handlers.library();
   });
   const mark = chapter.locator(":scope > .ix-row > .name-mark");
+  // A repair, not something to read past: Edit mode only.
+  await expect(row(page, "参考书目").locator(".name-mark")).toHaveCount(0);
+  await page.keyboard.press("Control+2");
   await expect(mark).toHaveAttribute(
     "title",
     "文件名“第二章 数列极限.md”与标题不同，点击统一名字",

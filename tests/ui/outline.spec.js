@@ -548,25 +548,24 @@ test("an index file's guide lines fold its entries, as section lines do", async 
   const chapter = item(page, "第一章 实数");
   const rail = chapter.locator(":scope > .ix-children > .ix-rail");
   await expect(rail).toHaveAttribute("aria-expanded", "true");
-  // The line is drawn as a section's: 1px, the same quiet ink.
-  const [line, section] = await page.evaluate(() => {
+  // The line is 1px in the interface's own line colour: the index is
+  // drawn as interface, not as reading text.
+  const [line, sameAsInterface] = await page.evaluate(() => {
     const el = document.querySelector("#content .ix-rail");
     const style = getComputedStyle(el, "::before");
-    const probe = document.createElement("section");
-    probe.className = "note-section";
-    document.querySelector("#content").append(probe);
-    const guide = getComputedStyle(probe).getPropertyValue("--section-guide");
+    const probe = document.createElement("div");
+    probe.style.background = "var(--line)";
+    el.closest(".ix-item").append(probe);
+    const want = getComputedStyle(probe).backgroundColor;
     probe.remove();
     return [
       [style.width, style.backgroundColor],
-      getComputedStyle(el.closest(".ix-item")).getPropertyValue(
-        "--section-guide",
-      ) === guide,
+      style.backgroundColor === want,
     ];
   });
   expect(line[0]).toBe("1px");
-  expect(section).toBe(true);
-  // Pointing at the entry marks its arrow and line with the accent.
+  expect(sameAsInterface).toBe(true);
+  // Pointing at the entry darkens its arrow and line.
   await row(page, "1.1 有理数的稠密性").hover();
   await expect(chapter).toHaveClass(/section-hover/);
   // A click on the line folds the entry's pages; on the arrow, unfolds.

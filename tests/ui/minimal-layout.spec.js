@@ -127,7 +127,7 @@ test("current folder follows the note, navigation typography persists and reopen
   expect(values.tab).toBe("10px");
   expect(values.em).toBe("italic");
   for (let i = 0; i < values.headings.length; i++) {
-    expect(values.headings[i].weight).toBe("750");
+    expect(values.headings[i].weight).toBe("675");
     expect(values.headings[i].alignment).toBeLessThan(1);
     if (i)
       expect(values.headings[i].size).toBeLessThan(values.headings[i - 1].size);
@@ -718,7 +718,7 @@ test("reset default typography restores defaults while preserving zoom-changed o
     "font-size",
     "16px",
   );
-  await expect(page.locator("#content strong")).toHaveCSS("font-weight", "750");
+  await expect(page.locator("#content strong")).toHaveCSS("font-weight", "700");
   await expect(page.locator("#content .formula > .katex")).toHaveCSS(
     "font-weight",
     "400",
@@ -966,7 +966,7 @@ test("default typography uses Source Serif with Noto Serif SC, JetBrains and the
   expect(css.paragraph.weight).toBe("550");
   expect(css.paragraph.variation).toBe("normal");
   expect(css.paragraph.lineHeight / css.paragraph.size).toBeCloseTo(1.7, 2);
-  expect(css.strong.weight).toBe("750");
+  expect(css.strong.weight).toBe("700");
   expect(css.strong.variation).toBe("normal");
   expect(css.math.size / css.paragraph.size).toBeCloseTo(1, 3);
   expect(css.math.family).toContain("KaTeX_Main");

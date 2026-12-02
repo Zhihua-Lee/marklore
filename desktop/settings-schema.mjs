@@ -46,6 +46,9 @@ export function defaultSettings() {
     smoothScroll: "off",
     // Link previews on hover: "hover" (restrained), "ctrl" or "off".
     linkPreview: "hover",
+    // Folder index pages: each page's first sentence under its title
+    // ("below") or on the row while pointed at ("hover").
+    indexExcerpt: "below",
     readingFormat: false,
     editSplit: false,
     richEdit: true,
@@ -162,6 +165,7 @@ export function normalizeSettings(saved = {}) {
   settings.linkPreview = ["ctrl", "off"].includes(settings.linkPreview)
     ? settings.linkPreview
     : "hover";
+  settings.indexExcerpt = settings.indexExcerpt === "hover" ? "hover" : "below";
   settings.navigationSize = clamp(settings.navigationSize, 10, 14, 12);
   settings.tabSize = clamp(settings.tabSize, 10, 13, 11);
   const weight = Number(settings.weight);

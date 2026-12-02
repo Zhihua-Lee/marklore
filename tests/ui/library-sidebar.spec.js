@@ -35,6 +35,15 @@ async function setup(page, { settings = {}, note = false } = {}) {
           roots: [{ id: "r", name: "KB", path: KB }],
           settings: { sidebar: true, ...settings },
         }),
+        previewChild: async (id, name) => {
+          (window.mock.previewed ??= []).push(name);
+          return {
+            id: "p-" + name,
+            name,
+            path: "C:/kb/习题/" + name,
+            text: "# " + name + "\n\n第一题的内容。",
+          };
+        },
         openChild: async (id, name) => {
           window.mock.opened = name;
           return {
@@ -394,4 +403,41 @@ test("focusing a folder shows only its entries under a row leading back; search 
   await head.click();
   await expect(head).toBeHidden();
   await expect(tree(page).getByText("第二章 连续")).toBeVisible();
+});
+
+test("Ctrl held on a note row previews it beside the sidebar; without Ctrl nothing pops up, and nothing opens", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await setup(page);
+  await folderRow(page, "习题").click();
+  const row = tree(page).locator('button.file[data-name="1.md"]');
+  const card = page.locator("#link-preview");
+  await row.hover();
+  await page.waitForTimeout(900);
+  await expect(card).toBeHidden();
+  await page.mouse.move(900, 400);
+  await page.keyboard.down("Control");
+  await row.hover();
+  await page.waitForTimeout(120);
+  await expect(card).toBeHidden();
+  await expect(card).toBeVisible();
+  await expect(card.locator("article")).toContainText("第一题的内容");
+  await expect(page.locator("#tree-tip")).toBeHidden();
+  const [sidebar, at] = await page.evaluate(() => [
+    document.querySelector("#sidebar").getBoundingClientRect().right,
+    document.querySelector("#link-preview").getBoundingClientRect().left,
+  ]);
+  expect(Math.round(at - sidebar)).toBe(8);
+  await page.keyboard.up("Control");
+  // Passive: no tab, no note opened.
+  expect(await page.evaluate(() => window.mock.opened)).toBeUndefined();
+  await expect(page.getByRole("tab")).toHaveCount(0);
+  // The pointer can move into the card; leaving both closes it.
+  const box = await card.boundingBox();
+  await page.mouse.move(box.x + 40, box.y + 60, { steps: 3 });
+  await page.waitForTimeout(400);
+  await expect(card).toBeVisible();
+  await page.mouse.move(1200, 700);
+  await expect(card).toBeHidden();
 });

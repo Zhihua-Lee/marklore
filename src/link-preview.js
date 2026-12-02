@@ -96,6 +96,9 @@ export function createLinkPreview({
       applyZoom();
       requestAnimationFrame(() => restoreAnchor(scroller, anchor));
     };
+  // Rows of another host (the library tree) previewed with Ctrl held: how
+  // each loads, opens, and what the card is placed beside.
+  const rows = new WeakMap();
   let origin = null,
     timer,
     leaveTimer,
@@ -136,6 +139,19 @@ export function createLinkPreview({
     const r = origin.getBoundingClientRect();
     placedAt = { top: r.top, left: r.left };
     const height = Math.min(440, innerHeight - 24);
+    const beside = rows.get(origin)?.beside?.getBoundingClientRect();
+    if (beside) {
+      // 8 px right of the sidebar, level with the row as far as it fits.
+      card.style.height = height + "px";
+      card.style.left =
+        Math.min(
+          beside.right + 8,
+          innerWidth - Math.min(580, innerWidth - 24) - 12,
+        ) + "px";
+      card.style.top =
+        Math.max(12, Math.min(innerHeight - height - 12, r.top - 8)) + "px";
+      return;
+    }
     const below = innerHeight - r.bottom - 20;
     const above = r.top - 20;
     const down = below >= Math.min(240, height) || below >= above;
@@ -181,11 +197,14 @@ export function createLinkPreview({
   }
   async function show(link, token) {
     if (origin !== link || token !== generation || !link.isConnected) return;
-    href = link.getAttribute("href") || "";
+    const row = rows.get(link);
+    href = row ? "" : link.getAttribute("href") || "";
     source = null;
     positioned = false;
     title.textContent = t("链接预览");
-    path.textContent = splitLink(href).target || t("当前笔记");
+    path.textContent = row
+      ? row.label
+      : splitLink(href).target || t("当前笔记");
     status.textContent = t("正在读取…");
     status.hidden = false;
     article.replaceChildren();
@@ -196,7 +215,7 @@ export function createLinkPreview({
     link.setAttribute("aria-expanded", "true");
     place();
     try {
-      const doc = await load(href);
+      const doc = row ? await row.load() : await load(href);
       if (token !== generation || origin !== link) return;
       if (!link.isConnected) return hide();
       source = doc;
@@ -455,6 +474,8 @@ export function createLinkPreview({
       if (event.key !== "Control" && event.key !== "Meta") return;
       ctrl = true;
       if (event.repeat) return;
+      // Ctrl pressed with the pointer already on a row of the tree.
+      if (overRow?.isConnected && !held && !dragging) armRow(overRow);
       // Ctrl pressed with the pointer already resting on a link.
       if (mode() === "ctrl" && hovered?.isConnected && !held && !dragging)
         if (origin !== hovered || pending()) {
@@ -470,7 +491,7 @@ export function createLinkPreview({
       if (event.key !== "Control" && event.key !== "Meta") return;
       ctrl = false;
       // Let go before it opened: not asked for any more.
-      if (mode() === "ctrl" && pending()) hide();
+      if ((mode() === "ctrl" || rows.has(origin)) && pending()) hide();
     },
     true,
   );
@@ -488,7 +509,12 @@ export function createLinkPreview({
       report(e.message);
     }
   }
-  card.querySelector(".preview-open").onclick = () => open(href, null);
+  card.querySelector(".preview-open").onclick = () => {
+    const row = origin && rows.get(origin);
+    if (!row) return open(href, null);
+    hide();
+    row.open();
+  };
   article.addEventListener("click", (e) => {
     const link = e.target.closest("a"),
       fold = e.target.closest(".fold, .section-rail");
@@ -549,5 +575,44 @@ export function createLinkPreview({
   function release() {
     if (origin && !origin.isConnected) hide();
   }
-  return { hide, release };
+  // Another host's rows (the library tree): previewed only with Ctrl held,
+  // after 250 ms on the row, never otherwise. describe(row) gives { load,
+  // open, label, beside } or null. Passive: nothing opens or scrolls.
+  let overRow = null,
+    describeRow = () => null;
+  function armRow(row) {
+    if (mode() === "off" || (origin === row && !pending())) return;
+    if (origin === row) return;
+    const info = describeRow(row);
+    if (!info) return;
+    rows.set(row, info);
+    arm(row, CTRL_DELAY, "row");
+  }
+  function attach({ host: other, rowOf, describe }) {
+    describeRow = describe;
+    const consider = (event) => {
+      track(event);
+      const row = rowOf(event.target);
+      if (!row) return;
+      overRow = row;
+      clearTimeout(leaveTimer);
+      if ((event.ctrlKey || event.metaKey) && !event.buttons && !dragging)
+        armRow(row);
+      else if (origin === row && pending()) hide();
+    };
+    other.addEventListener("pointerover", consider);
+    other.addEventListener("pointermove", consider);
+    other.addEventListener("pointerout", (event) => {
+      if (overRow && !overRow.contains(event.relatedTarget)) overRow = null;
+      if (rows.has(origin)) leave(event);
+    });
+    other.addEventListener(
+      "scroll",
+      () => {
+        if (rows.has(origin)) hide();
+      },
+      true,
+    );
+  }
+  return { hide, release, attach };
 }

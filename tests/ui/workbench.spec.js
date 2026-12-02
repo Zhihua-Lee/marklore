@@ -271,12 +271,11 @@ test("read progress survives text scale, split resize and collapsed sections", a
     );
   expect(delta).toBeLessThan(100);
   await page.getByRole("button", { name: "编辑", exact: true }).click();
-  await page.getByRole("separator").focus();
+  await page.getByRole("separator", { name: "调整编辑预览比例" }).focus();
   await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("separator")).toHaveAttribute(
-    "aria-valuenow",
-    "55",
-  );
+  await expect(
+    page.getByRole("separator", { name: "调整编辑预览比例" }),
+  ).toHaveAttribute("aria-valuenow", "55");
   await page.getByRole("button", { name: "阅读", exact: true }).click();
   await expect(page.locator("#section-0 .fold")).toHaveAttribute(
     "aria-expanded",

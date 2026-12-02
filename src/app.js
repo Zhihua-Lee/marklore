@@ -1016,6 +1016,20 @@ document.addEventListener(
   true,
 );
 
+// A note of the library tree as the link preview shows it: an open tab's
+// unsaved draft, else what is on disk. Opens nothing.
+async function previewTreeNote(folderId, name) {
+  const file = await api.previewChild(folderId, name);
+  const existing = tabs.find(
+    (tab) => tab.fileId === file.id || tab.path === file.path,
+  );
+  if (existing && dirty(existing)) return { ...existing, draft: true };
+  const latest =
+    typeof file.text === "string"
+      ? file
+      : { ...file, ...(await api.read(file.id)) };
+  return { ...latest, fileId: file.id };
+}
 function activateTab(doc, { revealGroup = true } = {}) {
   if (active === doc) {
     if (revealGroup) {
@@ -1896,6 +1910,21 @@ const linkPreview = createLinkPreview({
         ? file
         : { ...file, ...(await api.read(file.id)) };
     return { ...latest, fileId: file.id, opener };
+  },
+});
+// Ctrl held on a note of the library tree: its preview beside the sidebar.
+linkPreview.attach({
+  host: $("#tree"),
+  rowOf: (el) => el.closest?.("#tree button.file"),
+  describe: (row) => {
+    const folder = row.closest("details.folder");
+    if (!folder || !api?.previewChild) return null;
+    return {
+      beside: $("#sidebar"),
+      label: row.dataset.name,
+      load: () => previewTreeNote(folder.dataset.id, row.dataset.name),
+      open: () => row.click(),
+    };
   },
 });
 wireCodeBlocks($("#content"), toast);

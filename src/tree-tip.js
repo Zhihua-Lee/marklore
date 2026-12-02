@@ -65,6 +65,8 @@ export function wireTreeTip({ tree, describe }) {
     el?.closest?.(".tree-missing, button.file, details.folder > summary");
   tree.addEventListener("pointerover", (event) => {
     const row = rowOf(event.target);
+    // Ctrl held asks for the note's preview instead.
+    if (event.ctrlKey || event.metaKey) return hide();
     if (!row || row === shownFor || (timer && row === pending)) return;
     hide();
     pending = row;

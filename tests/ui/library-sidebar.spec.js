@@ -341,3 +341,57 @@ test("the tree by keyboard: up and down, right opens or goes in, left closes or 
     .poll(() => page.evaluate(() => window.mock.opened))
     .toBe("第二章.md");
 });
+
+test("focusing a folder shows only its entries under a row leading back; search still covers the library", async ({
+  page,
+}) => {
+  await setup(page);
+  const folder = folderRow(page, "习题");
+  await folder.click({ button: "right" });
+  await page
+    .locator("#context")
+    .getByRole("menuitem", { name: "聚焦此文件夹" })
+    .click();
+  const head = page.locator("#tree-focus");
+  await expect(head).toBeVisible();
+  await expect(head).toHaveText("习题");
+  await expect(head).toHaveAccessibleName(/返回整个笔记库/);
+  expect(
+    await head.evaluate((el) => el.getBoundingClientRect().height),
+  ).toBeGreaterThanOrEqual(31.5);
+  // Only its entries, from the left edge; the library's rows are gone.
+  await expect(tree(page).getByText("习题一")).toBeVisible();
+  await expect(tree(page).getByText("第二章 连续")).toHaveCount(0);
+  const [entry, filter] = await page.evaluate(() => [
+    document
+      .querySelector('#tree button.file[data-name="1.md"]')
+      .getBoundingClientRect().left,
+    document.querySelector("#file-filter").getBoundingClientRect().left,
+  ]);
+  expect(entry - filter).toBeLessThan(30);
+  // ↑ from the first entry reaches the row above; Esc goes back.
+  await tree(page).locator('button.file[data-name="1.md"]').focus();
+  await page.keyboard.press("ArrowUp");
+  await expect(head).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(head).toBeHidden();
+  await expect(tree(page).getByText("第二章 连续")).toBeVisible();
+  await expect(folder).toBeFocused();
+  // Ctrl+Shift+. on a folder row; Alt+← leaves it without going back in
+  // the reading history; a click on the row above too.
+  await page.keyboard.press("Control+Shift+Period");
+  await expect(head).toBeVisible();
+  await tree(page).locator('button.file[data-name="2.md"]').focus();
+  await page.keyboard.press("Alt+ArrowLeft");
+  await expect(head).toBeHidden();
+  await folder.focus();
+  await page.keyboard.press("Control+Shift+Period");
+  await expect(head).toBeVisible();
+  await page.locator("#file-filter").fill("习题");
+  await expect(head).toBeVisible();
+  await page.locator("#file-filter").fill("");
+  await expect(tree(page).getByText("习题一")).toBeVisible();
+  await head.click();
+  await expect(head).toBeHidden();
+  await expect(tree(page).getByText("第二章 连续")).toBeVisible();
+});

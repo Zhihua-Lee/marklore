@@ -51,6 +51,9 @@ export default {
   // Repair after changes made elsewhere (src/library.js, tree-dialogs.js)
   "修复链接…": "Repair link…",
   "{count} 项不存在": "{count} missing",
+  聚焦此文件夹: "Focus this folder",
+  "返回整个笔记库（当前聚焦：{name}）":
+    "Back to the whole library (focused on {name})",
   "{count} 项不存在，打开目录页修复":
     "{count} missing; open the index page to repair",
   "修复了“{name}”中指向“{to}”的链接": "Repaired links to “{to}” in “{name}”",

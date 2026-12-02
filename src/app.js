@@ -1004,7 +1004,8 @@ document.addEventListener(
       event.ctrlKey ||
       event.metaKey ||
       event.shiftKey ||
-      $("dialog[open]")
+      $("dialog[open]") ||
+      (direction === -1 && event.altKey && leavesFolderFocus(event))
     )
       return;
     event.preventDefault();
@@ -2393,6 +2394,7 @@ const {
   lastMoveInfo,
   unifyNote,
   nameSaved,
+  leavesFocus: leavesFolderFocus,
 } = createLibrary({
   api,
   roots,

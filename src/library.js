@@ -166,6 +166,61 @@ export function createLibrary({
     const outside = outsideFolder();
     return outside ? [outside, ...roots] : roots;
   }
+  // A folder the reader focused (聚焦此文件夹): the tree shows only its
+  // entries, under a row naming it that leads back. Search still covers the
+  // whole library. Kept until left, for this run of the app.
+  let focusedFolder = null;
+  function focusHeader() {
+    let head = $("#tree-focus");
+    if (!head) {
+      head = element("button", "tree-focus");
+      head.id = "tree-focus";
+      head.type = "button";
+      head.addEventListener("click", run(unfocusFolder));
+      head.addEventListener("keydown", (event) => {
+        if (event.key === "ArrowDown") {
+          event.preventDefault();
+          treeRows()[0]?.focus();
+        }
+      });
+      $("#tree").before(head);
+    }
+    return head;
+  }
+  async function focusFolder(details) {
+    focusedFolder = {
+      id: details.dataset.id,
+      name: details.dataset.name,
+      path: details.dataset.path,
+    };
+    const head = focusHeader();
+    head.hidden = false;
+    head.replaceChildren(
+      element("span", "tree-focus-name", focusedFolder.name),
+    );
+    head.setAttribute(
+      "aria-label",
+      t("返回整个笔记库（当前聚焦：{name}）", { name: focusedFolder.name }),
+    );
+    $("#tree").dataset.focused = "";
+    treePlace = null;
+    await renderTree();
+    markCurrentFile();
+    $("#tree").scrollTop = 0;
+    head.focus();
+  }
+  async function unfocusFolder() {
+    if (!focusedFolder) return;
+    const left = focusedFolder.path;
+    focusedFolder = null;
+    if ($("#tree-focus")) $("#tree-focus").hidden = true;
+    delete $("#tree").dataset.focused;
+    await renderTree();
+    markCurrentFile();
+    // Back where the reader was: on the folder they had focused.
+    const details = await revealFolder(left);
+    details?.querySelector(":scope > summary")?.focus();
+  }
   function markCurrentFile() {
     const current = getActive()?.path?.toLowerCase();
     for (const button of $("#tree").querySelectorAll(
@@ -230,6 +285,8 @@ export function createLibrary({
   }
   // Open the folders down to this one (each loads its entries first).
   async function revealFolder(target) {
+    if (focusedFolder && !within(target, focusedFolder.path))
+      await unfocusFolder();
     const tops = [...$("#tree").children].filter(
       (el) => el.matches("details.folder") && within(target, el.dataset.path),
     );
@@ -927,7 +984,7 @@ export function createLibrary({
     }
     const fragment = document.createDocumentFragment(),
       epoch = ++treeEpoch;
-    const displayedRoots = browsingRoots();
+    const displayedRoots = focusedFolder ? [focusedFolder] : browsingRoots();
     if (!displayedRoots.length) {
       const empty = document.createElement("div");
       empty.className = "empty-tree";
@@ -938,6 +995,11 @@ export function createLibrary({
     for (const root of displayedRoots) {
       const outside = root === outsideFolder();
       const el = await branch(root, { root: true, outside });
+      if (root === focusedFolder) {
+        // Its entries from the left edge; the row above names it.
+        el.classList.add("focus-root");
+        if (!el.open) await el.load().catch(() => {});
+      }
       el.classList.add("root");
       // A library folder takes notes and folders dropped on its name (the
       // open note's folder outside the library does not).
@@ -1267,7 +1329,10 @@ export function createLibrary({
   }
   function parentRowOf(row) {
     const box = (foldOf(row)?.own || row).parentElement;
-    if (box.matches("details.folder")) return box.firstElementChild;
+    if (box.matches("details.folder"))
+      return box.classList.contains("focus-root")
+        ? $("#tree-focus")
+        : box.firstElementChild;
     if (box.matches(".pages"))
       return box.previousElementSibling.querySelector(":scope > .file");
     if (box.matches(".tree-unlisted-entries"))
@@ -1296,7 +1361,8 @@ export function createLibrary({
       el.scrollIntoView({ block: "nearest" });
     };
     const row = rows[at];
-    if (event.key === "ArrowUp") return go(rows[at - 1]);
+    if (event.key === "ArrowUp")
+      return go(rows[at - 1] || (focusedFolder ? $("#tree-focus") : null));
     if (event.key === "ArrowDown") return go(rows[at + 1]);
     if (event.key === "Home") return go(rows[0]);
     if (event.key === "End") return go(rows.at(-1));
@@ -1310,6 +1376,33 @@ export function createLibrary({
     }
     if (fold?.open) return fold.set(false);
     go(parentRowOf(row));
+  });
+  // Ctrl+Shift+. focuses the folder in focus; Esc or Alt+← in the tree
+  // (or on the row above it) goes back to the whole library.
+  $("#library-panel").addEventListener("keydown", (event) => {
+    const summary = event.target.closest?.("#tree details.folder > summary");
+    if (
+      summary &&
+      event.ctrlKey &&
+      event.shiftKey &&
+      (event.code === "Period" || event.key === ">")
+    ) {
+      event.preventDefault();
+      run(() => focusFolder(summary.parentElement))();
+      return;
+    }
+    if (!focusedFolder || !event.target.closest?.("#tree, #tree-focus")) return;
+    if (event.target.closest("input, textarea")) return;
+    const back =
+      (event.key === "Escape" && !event.altKey) ||
+      (event.key === "ArrowLeft" &&
+        event.altKey &&
+        !event.shiftKey &&
+        !event.ctrlKey);
+    if (!back) return;
+    event.preventDefault();
+    event.stopPropagation();
+    run(unfocusFolder)();
   });
   // ↓ from the empty search box goes into the tree.
   filterBox.addEventListener("keydown", (event) => {
@@ -2029,9 +2122,11 @@ export function createLibrary({
       t("在资源管理器中显示"),
       run(() => api.revealEntry(details.dataset.id)),
     ];
+    const focus = [t("聚焦此文件夹"), run(() => focusFolder(details))];
     if (details.classList.contains("outside"))
       return [
         ...own,
+        focus,
         reveal,
         [t("加入笔记库"), run(() => addRoot(outsideFolder()))],
       ];
@@ -2039,6 +2134,7 @@ export function createLibrary({
       const at = roots.findIndex((root) => root.id === details.dataset.id);
       return [
         ...own,
+        focus,
         reveal,
         null,
         [t("上移"), run(() => moveRoot(details, -1)), at <= 0],
@@ -2056,6 +2152,7 @@ export function createLibrary({
     }
     return [
       ...own,
+      focus,
       [t("重命名…"), run(() => rename(summary))],
       [t("移动到…"), run(() => moveEntry(movingOf(summary)))],
       reveal,
@@ -2108,5 +2205,8 @@ export function createLibrary({
     lastMoveInfo: () => lastMove,
     unifyNote,
     nameSaved,
+    // Alt+← in the tree leaves a focused folder, not the reading history.
+    leavesFocus: (event) =>
+      Boolean(focusedFolder && event.target.closest?.("#tree, #tree-focus")),
   };
 }

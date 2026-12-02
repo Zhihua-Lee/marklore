@@ -21,6 +21,7 @@ import {
 import { leadingHeading, setNoteName } from "../desktop/note-names.mjs";
 import { createBreadcrumb } from "./breadcrumb.js";
 import { wireSplitPane } from "./split-pane.js";
+import { maxSidebarWidth, wireSidebarWidth } from "./sidebar-width.js";
 import { createDocumentSync } from "./document-sync.js";
 import { createMenus } from "./menus.js";
 import { EditorState, Transaction } from "@codemirror/state";
@@ -173,7 +174,7 @@ const typoLab =
 let indexView, breadcrumb;
 $("#app").innerHTML = `
 <header class="topbar"><div id="panel-controls-left" class="panel-controls"><button id="sidebar-toggle" class="icon" title="${t("切换文件夹浏览")}" aria-label="${t("切换文件夹浏览")}">${icon("folder")}</button></div><button id="app-menu-toggle" class="icon brand-menu" title="${t("Marklore 菜单")}" aria-label="${t("应用菜单")}" aria-haspopup="menu" aria-expanded="false">${icon("eye")}</button><button id="tabs-back" class="icon tab-nav" aria-label="${t("向左浏览标签")}">${icon("chevronLeft")}</button><div id="tabs" role="tablist" aria-label="${t("打开的笔记")}"></div><button id="tabs-forward" class="icon tab-nav" aria-label="${t("向右浏览标签")}">${icon("chevronRight")}</button><button id="new" class="icon" aria-label="${t("新笔记")}" title="${t("新笔记 Ctrl+N")}">${icon("plus")}</button><div id="panel-controls-right" class="panel-controls"><button id="outline-toggle" class="icon" title="${t("切换本文目录")}" aria-label="${t("切换本文目录")}">${icon("outline")}</button></div></header>
-<div class="workspace"><aside id="sidebar" class="dock" aria-label="${t("左侧栏")}"><section id="library-panel" class="side-panel"><div class="sidebar-top"><span class="eyebrow">${t("笔记库")}</span><span><button id="tree-refresh" class="icon" aria-label="${t("刷新文件树")}" title="${t("刷新文件树")}">${icon("refresh")}</button><button id="folder" class="icon" aria-label="${t("打开文件夹")}" title="${t("打开文件夹")}">${icon("plus")}</button></span></div><input id="file-filter" type="search" placeholder="${t("搜索笔记…")}" aria-label="${t("搜索笔记")}" title="${t("搜索文件名和笔记内容（Ctrl+Shift+F）")}"><div id="tree"><div class="empty-tree">${t("尚未添加文件夹")}<br><button id="folder-empty">${t("打开文件夹")}</button></div></div></section><section id="outline-panel" class="side-panel"><div class="sidebar-top"><span class="eyebrow">${t("本文目录")}</span><span><button id="outline-expand" class="icon" aria-label="${t("展开一层")}" title="${t("展开一层（Alt+Shift+]）")}" disabled>${icon("foldExpand")}</button><button id="outline-collapse" class="icon" aria-label="${t("折叠一层")}" title="${t("折叠一层（Alt+Shift+[，Shift+点击全部折叠）")}" disabled>${icon("foldCollapse")}</button></span></div><nav id="outline" aria-label="${t("本文目录")}" data-empty="${t("暂无标题")}"></nav></section></aside>
+<div class="workspace"><aside id="sidebar" class="dock" aria-label="${t("左侧栏")}"><section id="library-panel" class="side-panel"><div class="sidebar-top"><span class="eyebrow">${t("笔记库")}</span><span><button id="tree-refresh" class="icon" aria-label="${t("刷新文件树")}" title="${t("刷新文件树")}">${icon("refresh")}</button><button id="folder" class="icon" aria-label="${t("打开文件夹")}" title="${t("打开文件夹")}">${icon("plus")}</button></span></div><input id="file-filter" type="search" placeholder="${t("搜索笔记…")}" aria-label="${t("搜索笔记")}" title="${t("搜索文件名和笔记内容（Ctrl+Shift+F）")}"><div id="tree"><div class="empty-tree">${t("尚未添加文件夹")}<br><button id="folder-empty">${t("打开文件夹")}</button></div></div></section><section id="outline-panel" class="side-panel"><div class="sidebar-top"><span class="eyebrow">${t("本文目录")}</span><span><button id="outline-expand" class="icon" aria-label="${t("展开一层")}" title="${t("展开一层（Alt+Shift+]）")}" disabled>${icon("foldExpand")}</button><button id="outline-collapse" class="icon" aria-label="${t("折叠一层")}" title="${t("折叠一层（Alt+Shift+[，Shift+点击全部折叠）")}" disabled>${icon("foldCollapse")}</button></span></div><nav id="outline" aria-label="${t("本文目录")}" data-empty="${t("暂无标题")}"></nav></section></aside><div id="sidebar-resize" role="separator" aria-orientation="vertical" tabindex="0" aria-label="${t("调整侧栏宽度")}"></div>
 <main><div class="toolbar"><div class="toolbar-group document-tools" role="group" aria-label="${t("文件操作")}"><button id="open" class="icon" aria-label="${t("打开文件")}" title="${t("打开文件 Ctrl+O")}">${icon("open")}</button><button id="save" class="icon" aria-label="${t("保存")}" title="${t("保存 Ctrl+S")}">${icon("save")}</button></div><div class="modes" role="group" aria-label="${t("查看模式")}"><button data-mode="read">${t("阅读")}</button><button data-mode="edit">${t("编辑")}</button><button data-mode="source">${t("源码")}</button></div><div class="toolbar-group reading-tools" role="group" aria-label="${t("阅读设置")}"><button id="marks-button" class="icon" hidden>${icon("comment")}</button><button id="proposals-button" class="icon" hidden>${icon("spark")}</button><button id="width-toggle" class="icon" aria-label="${t("切换阅读宽度")}" title="${t("切换阅读宽度")}" aria-pressed="false">${icon("width")}</button><button id="weight" class="icon" title="${t("设置")}" aria-label="${t("设置")}">${icon("settings")}</button></div></div>
 <section id="home" aria-labelledby="home-title" hidden><div class="start-page"><div class="start-brand">${folioLogo}<h1 id="home-title">Marklore</h1></div><p>${t("打开一篇笔记，或选择一个文件夹。")}</p><div class="start-actions"><button id="start-open">${icon("open")}<span>${t("打开文件")}</span><kbd>Ctrl O</kbd></button><button id="start-folder">${icon("folder")}<span>${t("打开文件夹")}</span><kbd>Ctrl Shift O</kbd></button><button id="start-new">${icon("plus")}<span>${t("新建笔记")}</span><kbd>Ctrl N</kbd></button></div><section class="start-recent" aria-labelledby="recent-title" hidden><div class="start-recent-head"><h2 id="recent-title">${t("最近打开")}</h2><button id="recent-clear" type="button">${t("清除记录")}</button></div><ul id="recent-list"></ul></section><section class="start-contents" aria-labelledby="contents-title" hidden><h2 id="contents-title">${t("笔记库")}</h2><div id="start-contents"></div></section></div></section>
 <div id="conflict" role="alert" hidden></div><div id="proposal-bar" role="region" aria-label="${t("AI 提议")}" hidden></div><div id="panes" data-mode="read"><div id="editor-pane"><div class="pane-caption">MARKDOWN <span id="editor-position"></span></div><div id="editor"></div></div><div id="split" role="separator" aria-label="${t("调整编辑预览比例")}" aria-orientation="vertical" aria-valuemin="25" aria-valuemax="75" aria-valuenow="50" tabindex="0"></div><div id="reader" tabindex="0" aria-label="${t("笔记预览")}"><nav id="breadcrumb-read" class="note-breadcrumb" aria-label="${t("位置导航")}" hidden></nav><article id="content" class="prose"></article></div><div id="rich-reader"><nav id="breadcrumb-rich" class="note-breadcrumb" aria-label="${t("位置导航")}" hidden></nav><article id="rich" class="prose"></article></div></div>
@@ -2753,6 +2754,15 @@ function zoom(delta) {
   if (active) requestAnimationFrame(() => active && restore(active));
   scheduleSession();
 }
+// The sidebar at its set width, or narrower when the window leaves less.
+function showSidebarWidth() {
+  const other = $("#right-sidebar");
+  const width = Math.min(
+    settings.sidebarWidth,
+    maxSidebarWidth(innerWidth, other && !other.hidden ? other.offsetWidth : 0),
+  );
+  document.documentElement.style.setProperty("--sidebar-width", width + "px");
+}
 function applySettings() {
   const themeChanged =
     document.documentElement.dataset.theme !== settings.theme;
@@ -2762,6 +2772,7 @@ function applySettings() {
     String(settings.zoom / 100),
   );
   document.documentElement.style.setProperty("--split", settings.split + "%");
+  showSidebarWidth();
   // Edit mode with or without the source pane (Settings → Editing).
   updateSplit();
   $("#split").setAttribute("aria-valuenow", String(settings.split));
@@ -3061,6 +3072,23 @@ const openDesktopSettings = wireDesktopSettings({
   report: toast,
   // Other formats on or off: the folder list shows them or not.
   formatsChanged: () => run(refreshLibrary)(),
+});
+// The sidebar's width: its inner edge dragged, or its keys.
+wireSidebarWidth({
+  handle: $("#sidebar-resize"),
+  sidebar: $("#sidebar"),
+  otherDock: $("#right-sidebar"),
+  getWidth: () => settings.sidebarWidth,
+  apply: (width) =>
+    document.documentElement.style.setProperty("--sidebar-width", width + "px"),
+  save: (width) => {
+    settings.sidebarWidth = width;
+    scheduleSession();
+  },
+  capture,
+  restore: () => {
+    if (active) restore(active);
+  },
 });
 wireSplitPane({
   handle: $("#split"),

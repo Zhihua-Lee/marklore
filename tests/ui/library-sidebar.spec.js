@@ -4,61 +4,74 @@ import { installFolio } from "./fixtures.js";
 // The library sidebar as a quiet navigator: counts on closed rows, width,
 // full titles of clipped rows, a focused folder, the keyboard and a preview
 // on Ctrl+hover.
-async function setup(page, { settings = {} } = {}) {
+async function setup(page, { settings = {}, note = false } = {}) {
   await installFolio(page);
-  await page.addInitScript((settings) => {
-    const note = (folder, parent, name, extra = {}) => ({
-      name,
-      path: folder + "/" + name,
-      parent,
-      directory: false,
-      ...extra,
-    });
-    const KB = "C:/kb",
-      EX = "C:/kb/习题";
-    window.mock = { lists: [] };
-    window.folio = folioTest.mock({
-      ready: async () => ({
-        incoming: [],
-        restored: [],
-        roots: [{ id: "r", name: "KB", path: KB }],
-        settings: { sidebar: true, ...settings },
-      }),
-      list: async (id) => {
-        window.mock.lists.push(id);
-        return id === "ex"
-          ? [
-              note(EX, "ex", "1.md", { title: "习题一" }),
-              note(EX, "ex", "2.md", { title: "习题二" }),
-              note(EX, "ex", "3.md", { title: "习题三" }),
-            ]
-          : [
-              note(KB, "r", "_目录.md", { index: true }),
-              note(KB, "r", "第一章.md", {
-                listed: true,
-                depth: 0,
-                title: "第一章 实数与极限的严格定义及其在分析中的作用",
-              }),
-              note(KB, "r", "1.1.md", { listed: true, depth: 1 }),
-              note(KB, "r", "1.2.md", { listed: true, depth: 2 }),
-              note(KB, "r", "第二章.md", {
-                listed: true,
-                depth: 0,
-                title: "第二章 连续",
-              }),
-              {
-                id: "ex",
-                name: "习题",
-                path: EX,
-                parent: "r",
-                directory: true,
-                listed: true,
-                depth: 0,
-              },
-            ];
-      },
-    });
-  }, settings);
+  await page.addInitScript(
+    ({ settings, note: withNote }) => {
+      const note = (folder, parent, name, extra = {}) => ({
+        name,
+        path: folder + "/" + name,
+        parent,
+        directory: false,
+        ...extra,
+      });
+      const KB = "C:/kb",
+        EX = "C:/kb/习题";
+      window.mock = { lists: [] };
+      window.folio = folioTest.mock({
+        ready: async () => ({
+          incoming: withNote
+            ? [
+                {
+                  id: "n1",
+                  name: "第二章.md",
+                  path: "C:/kb/第二章.md",
+                  version: "1",
+                  text: "# 第二章 连续\n\n" + "连续函数的性质。".repeat(80),
+                },
+              ]
+            : [],
+          restored: [],
+          roots: [{ id: "r", name: "KB", path: KB }],
+          settings: { sidebar: true, ...settings },
+        }),
+        list: async (id) => {
+          window.mock.lists.push(id);
+          return id === "ex"
+            ? [
+                note(EX, "ex", "1.md", { title: "习题一" }),
+                note(EX, "ex", "2.md", { title: "习题二" }),
+                note(EX, "ex", "3.md", { title: "习题三" }),
+              ]
+            : [
+                note(KB, "r", "_目录.md", { index: true }),
+                note(KB, "r", "第一章.md", {
+                  listed: true,
+                  depth: 0,
+                  title: "第一章 实数与极限的严格定义及其在分析中的作用",
+                }),
+                note(KB, "r", "1.1.md", { listed: true, depth: 1 }),
+                note(KB, "r", "1.2.md", { listed: true, depth: 2 }),
+                note(KB, "r", "第二章.md", {
+                  listed: true,
+                  depth: 0,
+                  title: "第二章 连续",
+                }),
+                {
+                  id: "ex",
+                  name: "习题",
+                  path: EX,
+                  parent: "r",
+                  directory: true,
+                  listed: true,
+                  depth: 0,
+                },
+              ];
+        },
+      });
+    },
+    { settings, note },
+  );
   await page.goto("/");
   await expect(tree(page).locator("button.file").first()).toBeVisible();
 }
@@ -104,4 +117,99 @@ test("a closed folder listed before, and a closed note with sub-pages, show how 
   expect(await afterText(pageRow)).toBe("none");
   await pageRow.locator(".page-twisty").click();
   expect(await afterText(pageRow)).toBe("2");
+});
+
+test("the sidebar's width: dragged on its inner edge, on the 4 px grid, kept; keys and a double-click", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await setup(page);
+  const sidebar = page.locator("#sidebar");
+  const handle = page.getByRole("separator", { name: "调整侧栏宽度" });
+  const width = () => sidebar.evaluate((el) => el.offsetWidth);
+  expect(await width()).toBe(224);
+  // An 8 px strip on the edge, its line shown while pointed at.
+  const box = await handle.boundingBox();
+  expect(box.width).toBe(8);
+  expect(Math.abs(box.x + 4 - 224)).toBeLessThanOrEqual(1);
+  await handle.hover();
+  await expect
+    .poll(() =>
+      handle.evaluate((el) => getComputedStyle(el, "::after").opacity),
+    )
+    .toBe("1");
+  await page.mouse.down();
+  await page.mouse.move(box.x + 4 + 87, 300, { steps: 4 });
+  await page.mouse.up();
+  expect(await width()).toBe(312);
+  await expect
+    .poll(() =>
+      page.evaluate(() => window.mock.session?.settings?.sidebarWidth),
+    )
+    .toBe(312);
+  // Never narrower than 180, never past 400.
+  const at = await handle.boundingBox();
+  await page.mouse.move(at.x + 4, 300);
+  await page.mouse.down();
+  await page.mouse.move(20, 300, { steps: 4 });
+  await page.mouse.up();
+  expect(await width()).toBe(180);
+  await handle.focus();
+  await page.keyboard.press("Shift+ArrowRight");
+  expect(await width()).toBe(228);
+  await page.keyboard.press("ArrowRight");
+  expect(await width()).toBe(244);
+  await expect(handle).toHaveAttribute("aria-valuenow", "244");
+  for (let i = 0; i < 6; i++) await page.keyboard.press("Shift+ArrowRight");
+  expect(await width()).toBe(400);
+  await handle.dblclick();
+  expect(await width()).toBe(224);
+  // A narrower window holds it to what leaves the reading area room.
+  await page.keyboard.press("Shift+ArrowRight");
+  await page.keyboard.press("Shift+ArrowRight");
+  expect(await width()).toBe(320);
+  await page.setViewportSize({ width: 1000, height: 720 });
+  await expect.poll(width).toBeLessThanOrEqual(1000 - 520);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect.poll(width).toBe(320);
+});
+
+test("widening the sidebar eats the blank margin first, held where the reading column would start to shrink", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await setup(page, { note: true });
+  const prose = page.locator("#content");
+  await expect(prose).toContainText("连续函数");
+  const columnAt = await page.evaluate(() => {
+    const el = document.querySelector("#content");
+    const style = getComputedStyle(el);
+    const pad =
+      style.boxSizing === "content-box"
+        ? parseFloat(style.paddingLeft) + parseFloat(style.paddingRight)
+        : 0;
+    const full = parseFloat(style.maxWidth) + pad;
+    const column = el.getBoundingClientRect().width;
+    return (
+      document.querySelector("#sidebar").offsetWidth +
+      Math.max(0, el.parentElement.clientWidth - column) -
+      Math.max(0, full - column)
+    );
+  });
+  expect(columnAt).toBeGreaterThan(232);
+  expect(columnAt).toBeLessThan(400);
+  const before = await prose.evaluate((el) => el.getBoundingClientRect().width);
+  const box = await page
+    .getByRole("separator", { name: "调整侧栏宽度" })
+    .boundingBox();
+  await page.mouse.move(box.x + 4, 300);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 4 + (columnAt - 224) + 6, 300, { steps: 5 });
+  await page.mouse.up();
+  const width = await page.locator("#sidebar").evaluate((el) => el.offsetWidth);
+  expect(width).toBe(Math.floor(columnAt / 4) * 4);
+  // The column kept its width.
+  expect(
+    await prose.evaluate((el) => el.getBoundingClientRect().width),
+  ).toBeCloseTo(before, 0);
 });

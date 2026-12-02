@@ -347,6 +347,51 @@ button {
     background-color var(--motion) ease,
     display 180ms allow-discrete;
 }
+/* The library sidebar's width (src/sidebar-width.js), set by dragging its
+   inner edge: an 8px strip over the dock's 1px line, a 2px accent line
+   while pointed at, dragged or focused. Never animated. The overlay on
+   narrow windows keeps its own width. */
+@media (min-width: 761px) {
+  #sidebar {
+    width: var(--sidebar-width, 224px);
+  }
+}
+#sidebar-resize {
+  position: relative;
+  z-index: 6;
+  flex: none;
+  width: 8px;
+  margin: 0 -4px;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+#sidebar-resize::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 2px;
+  background: var(--accent);
+  opacity: 0;
+}
+#sidebar-resize:is(:hover, :focus-visible, .dragging)::after {
+  opacity: 1;
+}
+#sidebar[hidden] + #sidebar-resize {
+  display: none;
+}
+@media (max-width: 760px) {
+  #sidebar-resize {
+    display: none;
+  }
+}
+:root.resizing-sidebar,
+:root.resizing-sidebar * {
+  cursor: col-resize !important;
+  user-select: none;
+}
 #sidebar[hidden],
 #right-sidebar[hidden] {
   width: 0;

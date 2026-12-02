@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { installFolio } from "./fixtures.js";
+import { openUnlisted } from "./tree-helpers.js";
 import { setup as setupIndex, item, row } from "./index-view-setup.js";
 
 // One name per note (desktop/note-names.mjs) in the library tree and the
@@ -177,11 +178,12 @@ const tree = (page) => page.locator("#tree");
 const folderRow = (page, name) =>
   tree(page).locator("details.folder > summary", { hasText: name }).first();
 
-test("the tree shows a note by its heading, a quiet mark when its file is named otherwise", async ({
+test("the tree shows a note by its heading, its file named otherwise unified from the menu", async ({
   page,
 }) => {
   await library(page);
   await folderRow(page, "章节").click();
+  await openUnlisted(page);
   const first = tree(page).locator(
     'button.file[data-name="第一章_集合与映射.md"]',
   );
@@ -189,21 +191,27 @@ test("the tree shows a note by its heading, a quiet mark when its file is named 
   await expect(first).toHaveText("第一章：集合与映射");
   await expect(first).toHaveAttribute("title", /第一章_集合与映射\.md$/);
   await expect(first.locator(".file-name")).toHaveCount(0);
-  await expect(first.locator(".name-mark")).toHaveAttribute(
-    "title",
-    "文件名“第一章_集合与映射.md”与标题不同，点击统一名字",
-  );
-  // A file named after its heading: no mark.
+  // No mark in the tree: the sidebar stays quiet while reading.
+  await expect(tree(page).locator(".name-mark")).toHaveCount(0);
   const same = tree(page).locator('button.file[data-name="1.2 映射.md"]');
   await expect(same).toHaveText("1.2 映射");
-  await expect(same.locator(".name-mark")).toHaveCount(0);
+  // A file named after its heading: no 统一名字… in its menu.
+  await same.click({ button: "right" });
+  await expect(
+    page.locator("#context").getByRole("menuitem", { name: "统一名字…" }),
+  ).toHaveCount(0);
+  await page.keyboard.press("Escape");
   // A note without a heading, and the index file: their file names.
   await expect(
     tree(page).locator('button.file[data-name="_目录.md"]'),
   ).toHaveText("_目录.md");
-  // The mark unifies that note's names (not the folder's), after the list
+  // The menu unifies that note's names (not the folder's), after the list
   // of what changes; the note does not open.
-  await first.locator(".name-mark").click();
+  await first.click({ button: "right" });
+  await page
+    .locator("#context")
+    .getByRole("menuitem", { name: "统一名字…" })
+    .click();
   const dialog = page.getByRole("dialog", {
     name: "统一“第一章：集合与映射”的名字",
   });
@@ -238,6 +246,7 @@ test("a folder with an index has a button opening it in a new tab; a click on th
   await library(page);
   const chapters = folderRow(page, "章节");
   await chapters.click();
+  await openUnlisted(page);
   await expect(chapters.locator("..")).toHaveAttribute("open", "");
   // A note open first: the index must not take its tab.
   await tree(page).locator('button.file[data-name="1.2 映射.md"]').click();
@@ -289,6 +298,7 @@ test("refreshing keeps open folders, folded child pages, the scroll and the focu
   await page.setViewportSize({ width: 1100, height: 520 });
   await library(page, { long: 60 });
   await folderRow(page, "章节").click();
+  await openUnlisted(page);
   await folderRow(page, "习题").click();
   await folderRow(page, "长列表").click();
   // A child page folded.
@@ -491,6 +501,7 @@ test("a drop on a row's arrow or in the gap beside it counts for that row", asyn
 }) => {
   await library(page);
   await folderRow(page, "章节").click();
+  await openUnlisted(page);
   // Dragged onto the 习题 folder's own arrow area (its left padding).
   const source = tree(page).locator('button.file[data-name="1.2 映射.md"]');
   const goal = folderRow(page, "习题");
@@ -829,6 +840,7 @@ test("a rename that rewrites notes in place has their clean tabs read again", as
 }) => {
   await library(page);
   await folderRow(page, "章节").click();
+  await openUnlisted(page);
   await tree(page).locator('button.file[data-name="1.1 集合.md"]').click();
   await expect(page.getByRole("tab", { name: /1\.1 集合\.md/ })).toBeVisible();
   await page.evaluate(() => {

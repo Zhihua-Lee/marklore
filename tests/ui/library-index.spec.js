@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { installFolio } from "./fixtures.js";
+import { openUnlisted } from "./tree-helpers.js";
 
 // A folder with an index file (_目录.md): the tree follows its order and
 // nesting, and dragging rewrites it.
@@ -58,6 +59,7 @@ async function setup(page) {
     });
   });
   await page.goto("/");
+  await openUnlisted(page);
 }
 const names = (page) =>
   page

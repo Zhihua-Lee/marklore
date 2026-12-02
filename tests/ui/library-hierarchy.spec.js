@@ -1,11 +1,13 @@
 import { test, expect } from "@playwright/test";
 import { installFolio } from "./fixtures.js";
+import { openUnlisted } from "./tree-helpers.js";
 
 // The tree's hierarchy work: child pages, indent and outdent (keyboard and
 // drag), a folder asked to start an index, renames and moves that update
 // the links to them (asked first, undone in one step), and drafts open
 // with unsaved changes patched in memory, never written.
-async function setup(page, { settings = {} } = {}) {
+// Its unlisted entries are shown unless `unlisted` is false.
+async function setup(page, { settings = {}, unlisted = true } = {}) {
   await installFolio(page);
   await page.addInitScript((settings) => {
     const KB = "C:\\kb",
@@ -217,6 +219,7 @@ async function setup(page, { settings = {} } = {}) {
   await expect(
     page.locator("#tree").getByRole("button", { name: "Plan.md", exact: true }),
   ).toBeVisible();
+  if (unlisted) await openUnlisted(page);
 }
 const tree = (page) => page.locator("#tree");
 const row = (page, name) =>
@@ -231,13 +234,22 @@ async function menu(page, locator, item) {
   await page.locator("#context").getByRole("menuitem", { name: item }).click();
 }
 
-test("a child page is made under its note; the unlisted come after a quiet line", async ({
+test("a child page is made under its note; the unlisted come after one closed row", async ({
   page,
 }) => {
-  await setup(page);
-  // Loose.md and the Box folder are not in the index: after the separator.
-  const separator = tree(page).getByRole("separator");
-  await expect(separator).toHaveText("未列入目录");
+  await setup(page, { unlisted: false });
+  // Loose.md and the Box folder are not in the index: in one closed row
+  // with their count, opened on a click.
+  const toggle = tree(page).locator(".tree-unlisted");
+  await expect(toggle).toHaveAccessibleName("未列入目录（2）");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  expect(
+    await toggle.evaluate((el) => el.getBoundingClientRect().height),
+  ).toBeGreaterThanOrEqual(27.5);
+  await expect(row(page, "Loose.md")).toBeHidden();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(row(page, "Loose.md")).toBeVisible();
   expect(
     await tree(page)
       .locator('details.folder[data-path="C:\\\\kb"] > :not(summary)')
@@ -248,9 +260,8 @@ test("a child page is made under its note; the unlisted come after a quiet line"
     "_目录.md",
     "Plan.mdChild.md",
     "Other.md",
-    "未列入目录",
-    "Box",
-    "Loose.md",
+    "未列入目录2",
+    "BoxLoose.md",
   ]);
   await menu(page, row(page, "Other.md"), "新建子页");
   const name = tree(page).getByRole("textbox", { name: "新子页名称" });

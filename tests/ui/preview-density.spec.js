@@ -147,7 +147,7 @@ test("tab preview gives >= 75% page area, truncated single-line path, and no bla
   expect(metrics.firstMarginTop).toBe(0);
 });
 
-test("dense tree/outline/code heights and single-line .name-mark on long note names", async ({
+test("dense tree/outline/code heights and one clipped line for long note names", async ({
   page,
 }) => {
   await installFolio(page);
@@ -190,7 +190,7 @@ test("dense tree/outline/code heights and single-line .name-mark on long note na
   });
 
   await page.goto("/");
-  await expect(page.locator("#tree .file .name-mark")).toBeVisible();
+  await expect(page.locator("#tree .file .file-title")).toBeVisible();
 
   const density = await page.evaluate(() => {
     const folder = document
@@ -200,9 +200,7 @@ test("dense tree/outline/code heights and single-line .name-mark on long note na
     const title = document
       .querySelector("#tree .file .file-title")
       .getBoundingClientRect();
-    const mark = document
-      .querySelector("#tree .file .name-mark")
-      .getBoundingClientRect();
+    const titleEl = document.querySelector("#tree .file .file-title");
     const outlineBtn = document
       .querySelector("#outline button")
       .getBoundingClientRect();
@@ -212,10 +210,8 @@ test("dense tree/outline/code heights and single-line .name-mark on long note na
     return {
       folderHeight: folder.height,
       fileHeight: file.height,
-      markCenterDelta: Math.abs(
-        mark.top + mark.height / 2 - (title.top + title.height / 2),
-      ),
-      markSameLineAsFile: mark.top >= file.top && mark.bottom <= file.bottom,
+      titleHeight: title.height,
+      clipped: titleEl.scrollWidth > titleEl.clientWidth,
       outlineHeight: outlineBtn.height,
       codeHeaderHeight: codeHead.height,
     };
@@ -223,8 +219,8 @@ test("dense tree/outline/code heights and single-line .name-mark on long note na
 
   expect(density.folderHeight).toBeLessThanOrEqual(27);
   expect(density.fileHeight).toBeLessThanOrEqual(27);
-  expect(density.markSameLineAsFile).toBe(true);
-  expect(density.markCenterDelta).toBeLessThanOrEqual(3);
+  expect(density.titleHeight).toBeLessThanOrEqual(19);
+  expect(density.clipped).toBe(true);
   expect(density.outlineHeight).toBeLessThanOrEqual(29);
   expect(density.codeHeaderHeight).toBeGreaterThanOrEqual(33);
   expect(density.codeHeaderHeight).toBeLessThanOrEqual(37);

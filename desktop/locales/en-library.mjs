@@ -51,6 +51,8 @@ export default {
   // Repair after changes made elsewhere (src/library.js, tree-dialogs.js)
   "修复链接…": "Repair link…",
   "{count} 项不存在": "{count} missing",
+  "{count} 项不存在，打开目录页修复":
+    "{count} missing; open the index page to repair",
   "修复了“{name}”中指向“{to}”的链接": "Repaired links to “{to}” in “{name}”",
   "链接的目标存在，不需要修复": "The link's target exists; nothing to repair",
   "已新建“{name}”": "Created “{name}”",

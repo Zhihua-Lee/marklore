@@ -243,6 +243,7 @@ export function createLibrary({
           el.parentElement.closest("details.folder") === parent &&
           within(target, el.dataset.path),
       );
+      details?.closest(".tree-unlisted-entries[hidden]")?.reveal();
     }
     return null;
   }
@@ -267,30 +268,30 @@ export function createLibrary({
   // another showing as its sub-item (depth), and those the index does not
   // list after a quiet separator; dragging rewrites the index (a folder
   // without one is asked to start one first).
-  // The mark after a note whose file is named otherwise than its name: a
-  // click unifies the two (the note's "统一名字…").
-  function nameMark(fileName) {
-    const mark = element("span", "name-mark");
-    const label = t("文件名“{name}”与标题不同，点击统一名字", {
-      name: fileName,
-    });
-    mark.title = label;
-    mark.setAttribute("aria-label", label);
-    mark.setAttribute("role", "button");
-    mark.addEventListener("click", (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      const file = mark.closest("button.file");
-      const folder = file && folderOf(file);
-      if (folder)
-        run(() =>
-          unify(folder, {
-            name: file.dataset.name,
-            title: file.dataset.title,
-          }),
-        )();
-    });
-    return mark;
+  // Entries on disk that the folder's index does not list: one closed row
+  // with their count, opened on a click and remembered for the folder.
+  const openUnlisted = new Set();
+  function unlistedGroup(details, count) {
+    const key = pathKey(details.dataset.path);
+    const toggle = element("button", "tree-unlisted");
+    toggle.type = "button";
+    toggle.append(
+      element("span", "tree-unlisted-name", t("未列入目录")),
+      element("span", "tree-count", String(count)),
+    );
+    toggle.setAttribute("aria-label", t("未列入目录（{count}）", { count }));
+    const entries = element("div", "tree-unlisted-entries");
+    entries.setAttribute("role", "group");
+    const fold = (open) => {
+      toggle.setAttribute("aria-expanded", String(open));
+      entries.hidden = !open;
+      if (open) openUnlisted.add(key);
+      else openUnlisted.delete(key);
+    };
+    toggle.onclick = () => fold(entries.hidden);
+    entries.reveal = () => fold(true);
+    fold(openUnlisted.has(key));
+    return [toggle, entries];
   }
   async function fillFolder(details, entry, children) {
     const indexFile = children.find((child) => child.index);
@@ -313,18 +314,21 @@ export function createLibrary({
       if (child.title && !child.index && child.path)
         noteTitles.set(titleKey(child.path), child.title);
     const stack = [{ depth: -1, box: details }];
-    let separated = false;
+    let separated = false,
+      unlisted = null;
     for (let i = 0; i < children.length; i++) {
       const child = children[i];
       const depth = child.listed ? child.depth : 0;
       while (stack.length > 1 && stack.at(-1).depth >= depth) stack.pop();
-      const box = stack.at(-1).box;
       if (indexFile && !child.listed && !child.index && !separated) {
         separated = true;
-        const line = element("div", "tree-unlisted", t("未列入目录"));
-        line.setAttribute("role", "separator");
-        box.append(line);
+        unlisted = unlistedGroup(
+          details,
+          children.slice(i).filter((c) => !c.listed && !c.index).length,
+        );
+        stack.at(-1).box.append(...unlisted);
       }
+      const box = unlisted && !child.listed ? unlisted[1] : stack.at(-1).box;
       if (child.directory) {
         const folder = await branch(child);
         draggable(folder.firstChild, entry, child, indexFile);
@@ -336,23 +340,26 @@ export function createLibrary({
       b.dataset.name = child.name;
       b.title = child.path;
       // A note is shown by its name (its leading heading), its file in the
-      // tooltip; when the file is named otherwise, a quiet mark after the
-      // name offers to unify them. An index file, and a note without a
-      // heading, by the file name.
+      // tooltip; a file named otherwise is unified from the row's menu or
+      // the index page, with no mark in the tree. An index file, and a note
+      // without a heading, by the file name.
       const title = child.index ? null : child.title;
       if (title) {
         b.dataset.title = title;
         if (child.heading) b.dataset.heading = child.heading;
-        b.append(element("span", "file-title", title));
-        if (!fileMatches(title, child.name)) {
-          b.dataset.mismatch = "";
-          b.append(nameMark(child.name));
-        }
-      } else b.textContent = child.name;
-      // An index with entries whose note is gone says how many (repaired
-      // from its menu).
-      if (child.missing)
+        if (!fileMatches(title, child.name)) b.dataset.mismatch = "";
+      }
+      b.append(element("span", "file-title", title || child.name));
+      // An index with entries whose note is gone: how many, in a small
+      // danger count (repaired on the index page or from the row's menu).
+      if (child.missing) {
         b.dataset.missing = t("{count} 项不存在", { count: child.missing });
+        const count = element("span", "tree-missing", String(child.missing));
+        count.title = t("{count} 项不存在，打开目录页修复", {
+          count: child.missing,
+        });
+        b.append(count);
+      }
       b.onclick = run(async () =>
         add(await api.openChild(entry.id, child.name)),
       );
@@ -1642,7 +1649,7 @@ export function createLibrary({
     t("文件名、目录条目和标题统一为笔记的标题"),
   ];
   // `note`: one note of the folder (its file name, and the name shown), as
-  // the mismatch mark beside a note offers it (the tree, the index view).
+  // a note's menu and the index view's mark offer it.
   async function unify(details, note = null) {
     const id = details.dataset.id;
     const only = note?.name;

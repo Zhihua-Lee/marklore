@@ -48,8 +48,10 @@ export function normalizeGroups(tabs, groups) {
       })
       .slice(0, 100),
   );
-  for (const tab of tabs)
+  for (const tab of tabs) {
+    if (tab.kind === "start") tab.groupId = null;
     if (!groups.some((g) => g.id === tab.groupId)) tab.groupId = null;
+  }
   const order = [],
     placed = new Set();
   for (const tab of tabs) {
@@ -66,7 +68,8 @@ export function moveGroupedTab(tabs, id, beforeId, groupId = null) {
   const index = tabs.findIndex((t) => t.id === id);
   if (index < 0 || id === beforeId) return;
   const [tab] = tabs.splice(index, 1);
-  tab.groupId = groupId;
+  tab.groupId = tab.kind === "start" ? null : groupId;
+  groupId = tab.groupId;
   let target = tabs.findIndex((t) => t.id === beforeId);
   if (groupId && (target < 0 || tabs[target].groupId !== groupId)) {
     const last = tabs.findLastIndex((t) => t.groupId === groupId);

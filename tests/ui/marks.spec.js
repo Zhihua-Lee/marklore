@@ -405,7 +405,7 @@ test("the note and the selected text are told for the AI to ask about", async ({
 
 test("a new note cannot be marked until it is saved", async ({ page }) => {
   await boot(page);
-  await page.locator("#new").click();
+  await page.keyboard.press("Control+n");
   await page.keyboard.type("Draft text");
   await page.getByRole("button", { name: "阅读", exact: true }).click();
   await select(page, "Draft");

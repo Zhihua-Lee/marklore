@@ -5,6 +5,7 @@ export function createDocumentSync({
   api,
   tabs,
   getActive,
+  getRoots = () => [],
   dirty,
   run,
   report,
@@ -24,7 +25,7 @@ export function createDocumentSync({
   saved = () => {},
 }) {
   async function save(as = false, doc = getActive()) {
-    if (!doc || doc.generated) return false;
+    if (!doc || doc.generated || doc.kind === "start") return false;
     if (!api) {
       report(t("浏览器演示不写入磁盘；请运行桌面版"));
       return false;
@@ -41,7 +42,10 @@ export function createDocumentSync({
         const excludedIds = tabs
           .filter((t) => t !== doc && t.fileId)
           .map((t) => t.fileId);
-        const file = await api.saveAs(text, doc.name, excludedIds);
+        const file = await api.saveAs(text, doc.name, excludedIds, {
+          fileId: doc.fileId || getActive()?.fileId || null,
+          rootId: getRoots()[0]?.id || null,
+        });
         if (!file) return false;
         const other = tabs.find(
           (t) => t !== doc && (t.fileId === file.id || t.path === file.path),

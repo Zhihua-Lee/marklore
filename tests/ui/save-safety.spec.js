@@ -201,7 +201,7 @@ test("100-tab cap rejects new tabs but still activates already-open files", asyn
   await expect(page.locator("#toast")).toContainText(
     "最多同时打开 100 个标签页",
   );
-  await page.getByRole("button", { name: "新笔记", exact: true }).click();
+  await page.keyboard.press("Control+n");
   await expect(page.getByRole("tab")).toHaveCount(100);
   await page.getByRole("button", { name: "打开文件", exact: true }).click();
   await expect(page.getByRole("tab", { selected: true })).toHaveText(

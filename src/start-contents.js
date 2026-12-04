@@ -255,11 +255,23 @@ export function createStartContents({ api, host, open, report }) {
       titleEl.href = "#";
       titleEl.title =
         node.kind === "folder" ? node.folder.path : node.path || node.name;
+      const trigger = (background) => {
+        if (node.kind === "note")
+          open.note(node.folderId, node.name, { background });
+        else if (node.kind === "deep") open.path(node.path, { background });
+        else open.folder(node.folder, { background });
+      };
       titleEl.addEventListener("click", (event) => {
         event.preventDefault();
-        if (node.kind === "note") open.note(node.folderId, node.name);
-        else if (node.kind === "deep") open.path(node.path);
-        else open.folder(node.folder);
+        trigger(Boolean(event.ctrlKey || event.metaKey));
+      });
+      titleEl.addEventListener("mousedown", (event) => {
+        if (event.button === 1) event.preventDefault();
+      });
+      titleEl.addEventListener("auxclick", (event) => {
+        if (event.button !== 1) return;
+        event.preventDefault();
+        trigger(true);
       });
     } else if (expandable) {
       // A group has no page of its own: its title folds it.

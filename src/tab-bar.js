@@ -272,8 +272,12 @@ export function createTabBar({
         };
         nodes.set(doc.id, node);
       }
+      const startTab = doc.kind === "start";
       node.className =
-        "tab" + (active() === doc ? " active" : "") + (group ? " grouped" : "");
+        "tab" +
+        (active() === doc ? " active" : "") +
+        (group ? " grouped" : "") +
+        (startTab ? " start-tab" : "");
       node.hidden = !!group?.collapsed;
       node.inert = !!group?.collapsed;
       if (group?.collapsed) node.setAttribute("aria-hidden", "true");
@@ -284,28 +288,38 @@ export function createTabBar({
       );
       const label = node.querySelector(".tab-label");
       const text = (dirty(doc) ? "● " : "") + doc.name;
-      if (label.textContent !== text) {
-        // The extension is its own span, so a narrow tab can leave it out
-        // and spend its few characters on the name.
-        const ext = doc.name.match(/\.(md|markdown|mdown|mkd|txt)$/i)?.[0];
-        label.replaceChildren(
-          ext ? text.slice(0, -ext.length) : text,
-          ...(ext
-            ? [
-                Object.assign(document.createElement("span"), {
-                  className: "tab-ext",
-                  textContent: ext,
-                }),
-              ]
-            : []),
-        );
+      if (startTab) {
+        if (label.dataset.startName !== doc.name) {
+          label.dataset.startName = doc.name;
+          label.innerHTML = `<span class="tab-icon" aria-hidden="true">${icon("home")}</span><span class="tab-name"></span>`;
+          label.querySelector(".tab-name").textContent = doc.name;
+        }
+        label.dataset.initial = "";
+      } else {
+        delete label.dataset.startName;
+        if (label.textContent !== text) {
+          // The extension is its own span, so a narrow tab can leave it out
+          // and spend its few characters on the name.
+          const ext = doc.name.match(/\.(md|markdown|mdown|mkd|txt)$/i)?.[0];
+          label.replaceChildren(
+            ext ? text.slice(0, -ext.length) : text,
+            ...(ext
+              ? [
+                  Object.assign(document.createElement("span"), {
+                    className: "tab-ext",
+                    textContent: ext,
+                  }),
+                ]
+              : []),
+          );
+        }
+        // A tab shrunk to a circle shows just the name's first character
+        // (a dot first when unsaved).
+        label.dataset.initial =
+          (dirty(doc) ? "●" : "") + (Array.from(doc.name.trim())[0] || "");
       }
       // The full name, also when a narrow tab hides the extension.
       label.setAttribute("aria-label", text);
-      // A tab shrunk to a circle shows just the name's first character
-      // (a dot first when unsaved).
-      label.dataset.initial =
-        (dirty(doc) ? "●" : "") + (Array.from(doc.name.trim())[0] || "");
       label.tabIndex = active() === doc ? 0 : -1;
       label.setAttribute("aria-selected", String(active() === doc));
       node
@@ -377,6 +391,7 @@ export function createTabBar({
     changedOrder();
   }
   function actions(doc) {
+    if (doc?.kind === "start") return [];
     return [
       [t("新建分组…"), () => editGroup(doc)],
       ...groups()
@@ -538,15 +553,38 @@ export function createTabBar({
       e.shiftKey &&
       ["ArrowLeft", "ArrowRight"].includes(e.key)
     ) {
-      const targetIndex = Math.max(
-        0,
-        Math.min(tabs.length - 1, index + (e.key === "ArrowLeft" ? -1 : 1)),
-      );
+      const dir = e.key === "ArrowLeft" ? -1 : 1;
+      let targetIndex = Math.max(0, Math.min(tabs.length - 1, index + dir));
+      if (doc.kind === "start") {
+        while (
+          targetIndex >= 0 &&
+          targetIndex < tabs.length &&
+          tabs[targetIndex].groupId
+        ) {
+          if (
+            dir < 0 &&
+            targetIndex > 0 &&
+            tabs[targetIndex - 1].groupId === tabs[targetIndex].groupId
+          )
+            targetIndex--;
+          else if (
+            dir > 0 &&
+            targetIndex + 1 < tabs.length &&
+            tabs[targetIndex + 1].groupId === tabs[targetIndex].groupId
+          )
+            targetIndex++;
+          else break;
+        }
+      }
       if (targetIndex === index) return;
       const target = tabs[targetIndex];
-      const beforeId =
-        e.key === "ArrowLeft" ? target.id : tabs[targetIndex + 1]?.id;
-      moveGroupedTab(tabs, doc.id, beforeId, target.groupId || null);
+      const beforeId = dir < 0 ? target.id : tabs[targetIndex + 1]?.id;
+      moveGroupedTab(
+        tabs,
+        doc.id,
+        beforeId,
+        doc.kind === "start" ? null : target.groupId || null,
+      );
       reveal(doc);
       changedOrder();
       nodes.get(doc.id)?.querySelector(".tab-label").focus();
@@ -650,21 +688,60 @@ export function createTabBar({
           right: r.right,
         };
       });
-      const own = tabs.find((t) => t.id === drag.node.dataset.id)?.groupId;
+      const draggedDoc = tabs.find((t) => t.id === drag.node.dataset.id);
+      const own = draggedDoc?.groupId;
       const target = dropTarget(items, drag.current, own || null);
-      drag.beforeId = target.beforeId;
-      drag.into = target.into;
-      // The pill of the group it joins, and where among its tabs.
-      if (target.into) {
-        headers.get(target.into)?.classList.add("drop-into");
-        const members = items.filter(
-          (i) => !i.header && i.groupId === target.into,
-        );
-        const at = members.find((i) => i.id === target.beforeId);
-        if (at) at.node.classList.add("drop-before");
-        else members.at(-1)?.node.classList.add("drop-after");
-      } else if (target.next) target.next.node.classList.add("drop-before");
-      else items.at(-1)?.node.classList.add("drop-after");
+      if (draggedDoc?.kind === "start") {
+        // Start tab stays ungrouped; if hovering inside a group, snap outside it.
+        if (target.into) {
+          const groupTabs = items.filter(
+            (i) => !i.header && i.groupId === target.into,
+          );
+          const groupStart = items.find(
+            (i) => i.header && i.groupId === target.into,
+          );
+          const firstLeft =
+            groupStart?.left ?? groupTabs[0]?.left ?? drag.current;
+          const lastRight =
+            groupTabs.at(-1)?.right ?? groupStart?.right ?? drag.current;
+          if (drag.current < (firstLeft + lastRight) / 2) {
+            const firstId = groupStart?.first ?? groupTabs[0]?.id;
+            drag.beforeId = firstId;
+            const beforeNode = groupStart ?? groupTabs[0];
+            drag.into = null;
+            if (beforeNode) beforeNode.node.classList.add("drop-before");
+          } else {
+            const lastIdx = items.indexOf(groupTabs.at(-1) ?? groupStart);
+            const afterItem = lastIdx >= 0 ? items[lastIdx + 1] : undefined;
+            drag.beforeId = afterItem?.header ? afterItem.first : afterItem?.id;
+            drag.into = null;
+            if (afterItem) afterItem.node.classList.add("drop-before");
+            else
+              (groupTabs.at(-1) ?? groupStart)?.node.classList.add(
+                "drop-after",
+              );
+          }
+        } else {
+          drag.beforeId = target.beforeId;
+          drag.into = null;
+          if (target.next) target.next.node.classList.add("drop-before");
+          else items.at(-1)?.node.classList.add("drop-after");
+        }
+      } else {
+        drag.beforeId = target.beforeId;
+        drag.into = target.into;
+        // The pill of the group it joins, and where among its tabs.
+        if (target.into) {
+          headers.get(target.into)?.classList.add("drop-into");
+          const members = items.filter(
+            (i) => !i.header && i.groupId === target.into,
+          );
+          const at = members.find((i) => i.id === target.beforeId);
+          if (at) at.node.classList.add("drop-before");
+          else members.at(-1)?.node.classList.add("drop-after");
+        } else if (target.next) target.next.node.classList.add("drop-before");
+        else items.at(-1)?.node.classList.add("drop-after");
+      }
     }
     frame = requestAnimationFrame(paint);
   }

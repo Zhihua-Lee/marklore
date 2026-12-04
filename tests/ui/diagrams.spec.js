@@ -23,7 +23,7 @@ const mermaidLoaded = (page) =>
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "新笔记", exact: true }).click();
+  await page.locator("#start-new").click();
   // A new note opens in Edit mode; the diagram is drawn in the reading view.
   await page.getByRole("button", { name: "阅读", exact: true }).click();
 });

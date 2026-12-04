@@ -75,13 +75,22 @@ test("an English system gets an English interface", async ({ page }) => {
   await expect(page.locator("#content h1")).toContainText("Notes");
   expect(await page.evaluate(() => document.documentElement.lang)).toBe("en");
   await expect(page.locator('.modes [data-mode="read"]')).toHaveText("Read");
-  await expect(page.getByRole("button", { name: "New note" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "New tab" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Notes.md" })).toBeVisible();
   await expect(page.locator(".window-controls button").first()).toHaveAttribute(
     "aria-label",
     "Full screen",
   );
   expect(await chineseInChrome(page)).toEqual([]);
+
+  // Start tab in English also carries no Chinese.
+  await page.locator("#new").click();
+  await expect(page.getByRole("tab", { name: "Start" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  expect(await chineseInChrome(page)).toEqual([]);
+  await page.getByRole("tab", { name: "Notes.md" }).click();
 
   // Edit mode: the formatting toolbar and editor chrome.
   await page.locator('.modes [data-mode="edit"]').click();

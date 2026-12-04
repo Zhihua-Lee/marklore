@@ -12,6 +12,7 @@ export default {
   "打开文件…": "Open file…",
   "打开文件夹…": "Open folder…",
   新笔记: "New note",
+  新建标签页: "New tab",
   保存: "Save",
   "另存为…": "Save as…",
   编辑: "Edit",

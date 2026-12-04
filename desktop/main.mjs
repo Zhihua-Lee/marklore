@@ -26,6 +26,7 @@ import { createLibraryWatch } from "./library-watch.mjs";
 import { createIndex, indexKind } from "./native-index.mjs";
 import { createLinkOpener } from "./links.mjs";
 import { createRecentFiles } from "./recent.mjs";
+import { defaultSavePath } from "./save-path.mjs";
 import { createNoteMoves } from "./note-moves.mjs";
 import { createNoteRepair } from "./note-repair.mjs";
 import { createRenameMemory } from "./rename-memory.mjs";
@@ -853,6 +854,11 @@ else {
                   click: command("new"),
                 },
                 {
+                  label: t("新建标签页"),
+                  accelerator: "CmdOrCtrl+T",
+                  click: command("newTab"),
+                },
+                {
                   label: t("保存"),
                   accelerator: "CmdOrCtrl+S",
                   click: command("save"),
@@ -1550,7 +1556,7 @@ else {
         );
       });
       api("save", (id, text, version) => files.save(id, text, version));
-      api("saveAs", async (text, name, excludedIds = []) => {
+      api("saveAs", async (text, name, excludedIds = [], context = null) => {
         if (
           typeof text !== "string" ||
           Buffer.byteLength(text) > 32 * 1024 * 1024
@@ -1559,8 +1565,18 @@ else {
         if (!Array.isArray(excludedIds) || excludedIds.length > 100)
           throw Error(t("无效的已打开标签列表"));
         const excludedPaths = excludedIds.map((id) => files.file(id).path);
+        let filePath = null;
+        if (context?.fileId) {
+          try {
+            filePath = files.file(context.fileId).path;
+          } catch {}
+        }
+        const rootPath =
+          context?.rootId && files.directories.has(context.rootId)
+            ? files.folderPath(context.rootId)
+            : libraryRoots[0] || null;
         const result = await dialog.showSaveDialog(win, {
-          defaultPath: path.basename(String(name || "Untitled.md")),
+          defaultPath: defaultSavePath(name, { filePath, rootPath }),
           filters: [{ name: "Markdown", extensions: ["md"] }],
         });
         if (!result.filePath) return null;

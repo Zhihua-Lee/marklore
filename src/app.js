@@ -5,6 +5,16 @@ import { createNavigationHistory } from "./navigation-history.js";
 import { createTabBar } from "./tab-bar.js";
 import { createTabPreview } from "./tab-preview.js";
 import { insertDerivedTab } from "./tab-groups.js";
+import {
+  isStartTab,
+  canOpenNoteTab,
+  openStartTabEntry,
+  placeTab,
+  removeStartTab,
+  collapseIfOnlyStart,
+  shouldPersistTab,
+  sessionActiveKey,
+} from "./start-tab.js";
 import { watchTableLayout } from "./table-layout.js";
 import { defaultSettings, normalizeSettings } from "./settings.js";
 import { createLibrary } from "./library.js";
@@ -134,6 +144,7 @@ const api = window.folio;
 const tabs = [],
   roots = [];
 let active = null,
+  lastActiveNote = null,
   lastScrollAt = 0,
   selectionTools,
   richEditor,
@@ -156,6 +167,7 @@ let foldRenderSerial = 0;
 let replayingHistory = false,
   pendingLocation = null,
   locationVersion = 0;
+const activeNote = () => (active && !isStartTab(active) ? active : null);
 configureColorTools(
   () => settings,
   (patch) => {
@@ -173,7 +185,7 @@ const typoLab =
 // A folder's index file shown as its pages (src/folder-index-view.js).
 let indexView, breadcrumb;
 $("#app").innerHTML = `
-<header class="topbar"><div id="panel-controls-left" class="panel-controls"><button id="sidebar-toggle" class="icon" title="${t("切换文件夹浏览")}" aria-label="${t("切换文件夹浏览")}">${icon("folder")}</button></div><button id="app-menu-toggle" class="icon brand-menu" title="${t("Marklore 菜单")}" aria-label="${t("应用菜单")}" aria-haspopup="menu" aria-expanded="false">${icon("eye")}</button><button id="tabs-back" class="icon tab-nav" aria-label="${t("向左浏览标签")}">${icon("chevronLeft")}</button><div id="tabs" role="tablist" aria-label="${t("打开的笔记")}"></div><button id="tabs-forward" class="icon tab-nav" aria-label="${t("向右浏览标签")}">${icon("chevronRight")}</button><button id="new" class="icon" aria-label="${t("新笔记")}" title="${t("新笔记 Ctrl+N")}">${icon("plus")}</button><div id="panel-controls-right" class="panel-controls"><button id="outline-toggle" class="icon" title="${t("切换本文目录")}" aria-label="${t("切换本文目录")}">${icon("outline")}</button></div></header>
+<header class="topbar"><div id="panel-controls-left" class="panel-controls"><button id="sidebar-toggle" class="icon" title="${t("切换文件夹浏览")}" aria-label="${t("切换文件夹浏览")}">${icon("folder")}</button></div><button id="app-menu-toggle" class="icon brand-menu" title="${t("Marklore 菜单")}" aria-label="${t("应用菜单")}" aria-haspopup="menu" aria-expanded="false">${icon("eye")}</button><button id="tabs-back" class="icon tab-nav" aria-label="${t("向左浏览标签")}">${icon("chevronLeft")}</button><div id="tabs" role="tablist" aria-label="${t("打开的笔记")}"></div><button id="tabs-forward" class="icon tab-nav" aria-label="${t("向右浏览标签")}">${icon("chevronRight")}</button><button id="new" class="icon" aria-label="${t("新建标签页")}" title="${t("新建标签页 Ctrl+T")}">${icon("plus")}</button><div id="panel-controls-right" class="panel-controls"><button id="outline-toggle" class="icon" title="${t("切换本文目录")}" aria-label="${t("切换本文目录")}">${icon("outline")}</button></div></header>
 <div class="workspace"><aside id="sidebar" class="dock" aria-label="${t("左侧栏")}"><section id="library-panel" class="side-panel"><div class="sidebar-top"><span class="eyebrow">${t("笔记库")}</span><span><button id="tree-refresh" class="icon" aria-label="${t("刷新文件树")}" title="${t("刷新文件树")}">${icon("refresh")}</button><button id="folder" class="icon" aria-label="${t("打开文件夹")}" title="${t("打开文件夹")}">${icon("plus")}</button></span></div><input id="file-filter" type="search" placeholder="${t("搜索笔记…")}" aria-label="${t("搜索笔记")}" title="${t("搜索文件名和笔记内容（Ctrl+Shift+F）")}"><div id="tree"><div class="empty-tree">${t("尚未添加文件夹")}<br><button id="folder-empty">${t("打开文件夹")}</button></div></div></section><section id="outline-panel" class="side-panel"><div class="sidebar-top"><span class="eyebrow">${t("本文目录")}</span><span><button id="outline-expand" class="icon" aria-label="${t("展开一层")}" title="${t("展开一层（Alt+Shift+]）")}" disabled>${icon("foldExpand")}</button><button id="outline-collapse" class="icon" aria-label="${t("折叠一层")}" title="${t("折叠一层（Alt+Shift+[，Shift+点击全部折叠）")}" disabled>${icon("foldCollapse")}</button></span></div><nav id="outline" aria-label="${t("本文目录")}" data-empty="${t("暂无标题")}"></nav></section></aside><div id="sidebar-resize" role="separator" aria-orientation="vertical" tabindex="0" aria-label="${t("调整侧栏宽度")}"></div>
 <main><div class="toolbar"><div class="toolbar-group document-tools" role="group" aria-label="${t("文件操作")}"><button id="open" class="icon" aria-label="${t("打开文件")}" title="${t("打开文件 Ctrl+O")}">${icon("open")}</button><button id="save" class="icon" aria-label="${t("保存")}" title="${t("保存 Ctrl+S")}">${icon("save")}</button></div><div class="modes" role="group" aria-label="${t("查看模式")}"><button data-mode="read">${t("阅读")}</button><button data-mode="edit">${t("编辑")}</button><button data-mode="source">${t("源码")}</button></div><div class="toolbar-group reading-tools" role="group" aria-label="${t("阅读设置")}"><button id="marks-button" class="icon" hidden>${icon("comment")}</button><button id="proposals-button" class="icon" hidden>${icon("spark")}</button><button id="width-toggle" class="icon" aria-label="${t("切换阅读宽度")}" title="${t("切换阅读宽度")}" aria-pressed="false">${icon("width")}</button><button id="weight" class="icon" title="${t("设置")}" aria-label="${t("设置")}">${icon("settings")}</button></div></div>
 <section id="home" aria-labelledby="home-title" hidden><div class="start-page"><div class="start-brand">${folioLogo}<h1 id="home-title">Marklore</h1></div><p>${t("打开一篇笔记，或选择一个文件夹。")}</p><div class="start-actions"><button id="start-open">${icon("open")}<span>${t("打开文件")}</span><kbd>Ctrl O</kbd></button><button id="start-folder">${icon("folder")}<span>${t("打开文件夹")}</span><kbd>Ctrl Shift O</kbd></button><button id="start-new">${icon("plus")}<span>${t("新建笔记")}</span><kbd>Ctrl N</kbd></button></div><section class="start-recent" aria-labelledby="recent-title" hidden><div class="start-recent-head"><h2 id="recent-title">${t("最近打开")}</h2><button id="recent-clear" type="button">${t("清除记录")}</button></div><ul id="recent-list"></ul></section><section class="start-contents" aria-labelledby="contents-title" hidden><h2 id="contents-title">${t("笔记库")}</h2><div id="start-contents"></div></section></div></section>
@@ -302,12 +314,15 @@ const outline = createOutline({
   reader: $("#reader"),
   renderLabel: renderHeadingLabel,
   // Edit mode's editor: its headings, as the note's in order.
-  editor: () =>
-    active && richActive() && richEditor.doc === active
+  editor: () => {
+    const doc = activeNote();
+    return doc && richActive(doc) && richEditor.doc === doc
       ? { root: $("#rich .ProseMirror"), scroller: $("#rich-reader") }
-      : null,
+      : null;
+  },
   // The source pane is read by its own place.
-  position: () => (active?.mode === "source" ? editorAnchor().from : null),
+  position: () =>
+    activeNote()?.mode === "source" ? editorAnchor().from : null,
   go: (item) => {
     // An index entry: its row shown (folded entries above it unfolded),
     // not its page opened.
@@ -335,8 +350,8 @@ const smoothScroll = createSmoothScroll($("#reader"));
 releaseWhenQuiet(api?.releaseMemory);
 wireSourceCopy({
   host: $("#content"),
-  source: () => active?.previewText,
-  skip: () => !active,
+  source: () => activeNote()?.previewText,
+  skip: () => !activeNote(),
 });
 const findBar = createFindBar({
   panes: $("#panes"),
@@ -344,8 +359,9 @@ const findBar = createFindBar({
   reader: $("#reader"),
   // Regex, case, whole-word and replace live in the editor's search panel.
   openInSource: (query) => {
-    if (!active) return;
-    if (active.mode === "read") setMode("edit");
+    const doc = activeNote();
+    if (!doc) return;
+    if (doc.mode === "read") setMode("edit");
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
         openSearchPanel(view);
@@ -391,8 +407,33 @@ function run(fn) {
       );
 }
 function dirty(doc) {
-  if (!doc || doc.generated) return false;
+  if (!doc || doc.generated || isStartTab(doc)) return false;
   return doc.text !== doc.base;
+}
+function createStartDoc() {
+  return {
+    id: crypto.randomUUID(),
+    kind: "start",
+    fileId: null,
+    path: null,
+    name: t("起始页"),
+    text: "",
+    base: "",
+    version: null,
+    generated: null,
+    groupId: null,
+    mode: "read",
+    pane: "preview",
+    anchor: { from: 0, top: true },
+    folds: [],
+    details: null,
+    state: null,
+    html: null,
+    htmlText: null,
+    conflict: null,
+    epoch: 0,
+    checking: false,
+  };
 }
 function docFrom(file = {}) {
   return {
@@ -417,28 +458,57 @@ function docFrom(file = {}) {
     checking: false,
   };
 }
-function add(file, { activate = true, opener = null } = {}) {
+function add(
+  file,
+  {
+    activate = true,
+    opener = null,
+    replaceStart = null,
+    insertAfter = null,
+  } = {},
+) {
   const existing = file?.generated
     ? tabs.find(
         (t) =>
+          !isStartTab(t) &&
           t.generated &&
           t.generated.path?.toLowerCase() ===
             String(file.generated.path || "").toLowerCase(),
       )
     : file?.id &&
       tabs.find(
-        (t) => !t.generated && (t.fileId === file.id || t.path === file.path),
+        (t) =>
+          !isStartTab(t) &&
+          !t.generated &&
+          (t.fileId === file.id || t.path === file.path),
       );
   if (existing) {
-    if (activate) activateTab(existing);
+    if (activate) {
+      if (replaceStart && tabs.includes(replaceStart)) {
+        removeStartTab(tabs, replaceStart);
+        if (active === replaceStart) active = null;
+      }
+      activateTab(existing);
+    }
     return existing;
   }
-  if (tabs.length >= 100) {
+  if (!canOpenNoteTab(tabs)) {
     toast(t("最多同时打开 100 个标签页，请先关闭一些笔记。"));
     return null;
   }
   const doc = docFrom(file);
-  insertDerivedTab(tabs, settings.tabGroups, doc, opener);
+  placeTab(tabs, doc, {
+    replaceStart,
+    insertAfter,
+    insertDefault: (entry) =>
+      insertDerivedTab(
+        tabs,
+        settings.tabGroups,
+        entry,
+        opener && !isStartTab(opener) ? opener : null,
+      ),
+  });
+  if (replaceStart && active === replaceStart && activate) active = null;
   if (activate) activateTab(doc);
   return doc;
 }
@@ -594,7 +664,7 @@ function setEditorState(state) {
 view = new EditorView({ state: stateFor(docFrom()), parent: $("#editor") });
 editingKeys = wireEditing({
   view,
-  getDocument: () => active,
+  getDocument: () => activeNote(),
   insertImage: () => imageInsertion.pick(),
   getLinkTargets: (doc) =>
     api?.linkTargets && doc?.fileId ? api.linkTargets(doc.fileId) : [],
@@ -602,6 +672,7 @@ editingKeys = wireEditing({
   addProperty: () => addProperty(),
   // An index file's undo and redo keep the keys on its entries.
   history: (action) =>
+    activeNote() &&
     indexView.applies(active) &&
     active.mode !== "source" &&
     !active.preview &&
@@ -610,7 +681,7 @@ editingKeys = wireEditing({
 });
 imageInsertion = createImageInsertion({
   view,
-  getDocument: () => active,
+  getDocument: () => activeNote(),
   // Images go where the caret is in the editor of Edit mode, else into the
   // source.
   getBlockEditor: () => ({
@@ -633,7 +704,7 @@ selectionTools = createSelectionTools({
   content: $("#content"),
   reader: $("#reader"),
   view,
-  getDocument: () => active,
+  getDocument: () => activeNote(),
   blocked: () => false,
   report: toast,
   getLinkTargets: (doc) =>
@@ -653,7 +724,7 @@ indexView = createIndexView({
   api,
   host: $("#content"),
   view,
-  getDocument: () => active,
+  getDocument: () => activeNote(),
   rerender: (doc) => {
     if (doc !== active || !indexView.applies(doc)) return;
     clearTimeout(renderingTimer);
@@ -782,10 +853,12 @@ function richTarget() {
 }
 // Edit mode shows the editor for notes (not diffs, nor a proposal shown as
 // it would read).
-function richActive(doc = active) {
+function richActive(doc = activeNote()) {
   return Boolean(
     settings.richEdit &&
-    doc?.mode === "edit" &&
+    doc &&
+    !isStartTab(doc) &&
+    doc.mode === "edit" &&
     !isDiffDocument(doc) &&
     !doc.preview &&
     !doc.richBlocked &&
@@ -796,7 +869,7 @@ function richActive(doc = active) {
 }
 // Edit mode shows the source pane when asked to (Settings → Editing), when
 // the editor is off, and for a note the editor does not take.
-function sourcePaneShown(doc = active) {
+function sourcePaneShown(doc = activeNote()) {
   return settings.editSplit || !settings.richEdit || Boolean(doc?.richBlocked);
 }
 function updateSplit() {
@@ -851,26 +924,27 @@ function editorAnchor() {
   };
 }
 function capture() {
-  if (!active) return;
-  active.state = view.state;
-  active.anchor =
-    active.mode === "source" ||
-    (active.mode === "edit" && active.pane === "editor" && sourcePaneShown())
+  const doc = activeNote();
+  if (!doc) return;
+  doc.state = view.state;
+  doc.anchor =
+    doc.mode === "source" ||
+    (doc.mode === "edit" && doc.pane === "editor" && sourcePaneShown())
       ? editorAnchor()
       : paneAnchor();
   // The editor of Edit mode shows no folds, and the reading view then
   // still holds the note read before: this note's folds stay as they were.
   if (richActive()) return;
   // Sections folded, plus index-view folds maintained on doc.folds.
-  const preservedIx = indexView.applies(active)
-    ? (active.folds || []).filter(
+  const preservedIx = indexView.applies(doc)
+    ? (doc.folds || []).filter(
         (k) => k.startsWith("ix:") || k.startsWith("+ix:"),
       )
     : [];
-  active.folds = [...$("#content").querySelectorAll(".note-section.collapsed")]
+  doc.folds = [...$("#content").querySelectorAll(".note-section.collapsed")]
     .map((el) => el.dataset.foldKey)
     .concat(preservedIx);
-  active.details = [...$("#content").querySelectorAll("details")]
+  doc.details = [...$("#content").querySelectorAll("details")]
     .map((el, i) => (el.open ? i : -1))
     .filter((i) => i >= 0);
 }
@@ -902,11 +976,12 @@ function restore(
   });
 }
 function navigationSnapshot() {
-  if (!active) return null;
-  if (pendingLocation?.id === active.id)
-    return { id: active.id, anchor: { ...pendingLocation.anchor } };
+  const doc = activeNote();
+  if (!doc) return null;
+  if (pendingLocation?.id === doc.id)
+    return { id: doc.id, anchor: { ...pendingLocation.anchor } };
   capture();
-  return { id: active.id, anchor: { ...active.anchor } };
+  return { id: doc.id, anchor: { ...doc.anchor } };
 }
 function restoreSoon(doc, anchor, options = {}) {
   const version = ++locationVersion;
@@ -920,20 +995,22 @@ function restoreSoon(doc, anchor, options = {}) {
 }
 function updateHistoryButtons() {
   historyControls.hidden = !settings.showHistoryButtons;
+  const doc = activeNote();
   for (const [id, direction] of [
     ["history-back", -1],
     ["history-forward", 1],
   ])
     $("#" + id).disabled =
-      !active ||
+      !doc ||
       !readingHistory.can(
         direction,
-        active.id,
+        doc.id,
         settings.navigationScope === "current",
       );
 }
 function travelHistory(direction) {
-  if (!active || $("dialog[open]")) return;
+  const current = activeNote();
+  if (!current || $("dialog[open]")) return;
   closeColorPicker();
   const destination = readingHistory.go(
     direction,
@@ -1042,11 +1119,38 @@ function activateTab(doc, { revealGroup = true } = {}) {
   selectionTools?.hide();
   closeColorPicker();
   linkPreview.hide();
+  dismissMenus();
   proposals?.leave();
   marks?.close();
   clearTimeout(renderingTimer);
   const origin = navigationSnapshot();
+  if (isStartTab(doc)) {
+    if (origin) readingHistory.update(origin);
+    active = doc;
+    currentAnchor = null;
+    pendingLocation = null;
+    locationVersion++;
+    breadcrumbEpoch++;
+    breadcrumb?.clear();
+    previewCache.clear();
+    outline.clear();
+    outlineSignature = "";
+    $("#conflict").hidden = true;
+    $("main").dataset.empty = "true";
+    $("#home").hidden = false;
+    if (findBar.isOpen) findBar.close();
+    updateTabs();
+    updateModes();
+    showConflict();
+    proposals?.paint();
+    updateHistoryButtons();
+    scheduleSession();
+    run(showRecent)();
+    showContents();
+    return;
+  }
   active = doc;
+  lastActiveNote = doc;
   if (revealGroup) tabBar.reveal(doc);
   $("main").dataset.empty = "false";
   $("#home").hidden = true;
@@ -1070,8 +1174,9 @@ function activateTab(doc, { revealGroup = true } = {}) {
 // `now`: the caret is placed at once rather than after the next frame (a new
 // note, typed into right away), so nothing comes later to move it.
 function setMode(mode, { anchor: destination, now = false } = {}) {
-  if (!active || active.mode === mode) return;
-  if (active.generated && mode === "source") {
+  const doc = activeNote();
+  if (!doc || doc.mode === mode) return;
+  if (doc.generated && mode === "source") {
     toast(t("自动生成的目录为只读视图"));
     return;
   }
@@ -1083,8 +1188,7 @@ function setMode(mode, { anchor: destination, now = false } = {}) {
   breadcrumb?.closeMenu();
   clearTimeout(renderingTimer);
   capture();
-  const doc = active,
-    anchor = destination || back || doc.anchor;
+  const anchor = destination || back || doc.anchor;
   doc.anchor = anchor;
   doc.mode = mode;
   $("#panes").dataset.mode = mode;
@@ -1117,13 +1221,13 @@ function editNewNote(doc) {
 }
 function render(preserve) {
   editsPendingSince = null;
-  if (!active) return;
+  const doc = activeNote();
+  if (!doc) return;
   // Which note is shown (an index shown again reads its pages anew).
-  indexView.shown(active);
-  if (richActive(active)) return showRich(active);
+  indexView.shown(doc);
+  if (richActive(doc)) return showRich(doc);
   $("#panes").dataset.rich = "off";
-  const doc = active,
-    host = $("#reader");
+  const host = $("#reader");
   // The reading position, measured before the page changes: not when only
   // blocks below it change (incremental-render.js tells, `before`).
   let anchor = null;
@@ -1328,13 +1432,14 @@ function countVisibleInnerSections(body) {
   return count;
 }
 function noteFoldState() {
+  const doc = activeNote();
   if (
-    !active ||
-    indexView.applies(active) ||
-    isDiffDocument(active) ||
-    active.preview ||
-    proposals?.shown(active) ||
-    active.mode !== "read"
+    !doc ||
+    indexView.applies(doc) ||
+    isDiffDocument(doc) ||
+    doc.preview ||
+    proposals?.shown(doc) ||
+    doc.mode !== "read"
   )
     return {
       foldable: false,
@@ -1480,22 +1585,35 @@ function updateTabs() {
   tabBar.update();
 }
 function updateModes() {
+  const doc = activeNote();
+  const hasNote = Boolean(doc);
+  $(".modes").hidden = !hasNote;
+  $("#save").hidden = !hasNote;
+  $("#save").disabled = !hasNote;
+  $("#app-menu-toggle").hidden = !hasNote;
+  $("#app-menu-toggle").disabled = !hasNote;
   for (const b of document.querySelectorAll("[data-mode]"))
     if (b.tagName === "BUTTON")
-      b.setAttribute("aria-pressed", String(b.dataset.mode === active?.mode));
+      b.setAttribute(
+        "aria-pressed",
+        String(hasNote && b.dataset.mode === doc.mode),
+      );
   updateStatus();
   updateOutlineFold();
 }
 function updateStatus() {
-  if (!active) {
+  const doc = activeNote();
+  if (!doc) {
     for (const id of ["status", "editor-position"])
       $("#" + id).textContent = "";
-    document.title = "Marklore";
+    document.title = isStartTab(active)
+      ? active.name + " — Marklore"
+      : "Marklore";
     return;
   }
   setText(
     "#status",
-    dirty(active) ? t("● 未保存") : active.fileId ? t("已保存") : t("本地草稿"),
+    dirty(doc) ? t("● 未保存") : doc.fileId ? t("已保存") : t("本地草稿"),
   );
   const line = view.state.doc.lineAt(view.state.selection.main.head);
   setText(
@@ -1505,7 +1623,7 @@ function updateStatus() {
       lines: view.state.doc.lines,
     }),
   );
-  const title = (dirty(active) ? "● " : "") + active.name + " — Marklore";
+  const title = (dirty(doc) ? "● " : "") + doc.name + " — Marklore";
   if (document.title !== title) document.title = title;
 }
 function setText(selector, text) {
@@ -1516,6 +1634,7 @@ function showHome() {
   clearTimeout(renderingTimer);
   linkPreview.hide();
   active = null;
+  lastActiveNote = null;
   currentAnchor = null;
   pendingLocation = null;
   locationVersion++;
@@ -1539,6 +1658,19 @@ function showHome() {
 // The start page lists recently opened notes (the jump list mirrors them).
 // With a library open, the start page lists its contents; recent notes
 // shrink to a few above them.
+function startOpenOptions(background = false) {
+  const origin = isStartTab(active) ? active : null;
+  if (!origin) return {};
+  return background
+    ? { activate: false, insertAfter: origin }
+    : { activate: true, replaceStart: origin };
+}
+function finishBackgroundOpen(doc, opts) {
+  if (doc && opts?.activate === false) {
+    updateTabs();
+    scheduleSession();
+  }
+}
 let startContents = null;
 function showContents() {
   const library = roots.length > 0 && Boolean(api?.folderIndexText);
@@ -1548,9 +1680,19 @@ function showContents() {
     api,
     host: $("#start-contents"),
     open: {
-      note: (folderId, name) => run(() => openChildNote(folderId, name))(),
-      path: (path) => run(async () => add(await api.openFromLibrary(path)))(),
-      folder: (folder) => run(() => openFolderView(folder))(),
+      note: (folderId, name, { background = false } = {}) =>
+        run(() =>
+          openChildNote(folderId, name, startOpenOptions(background)),
+        )(),
+      path: (path, { background = false } = {}) =>
+        run(async () => {
+          const opts = startOpenOptions(background);
+          const file = await api.openFromLibrary(path);
+          const doc = add(file, opts);
+          finishBackgroundOpen(doc, opts);
+        })(),
+      folder: (folder, { background = false } = {}) =>
+        run(() => openFolderView(folder, startOpenOptions(background)))(),
     },
     report: toast,
   });
@@ -1575,7 +1717,23 @@ async function showRecent() {
       folder.className = "recent-folder";
       folder.textContent = item.folder;
       button.append(name, folder);
-      button.onclick = run(async () => add(await api.openRecent(item.path)));
+      const openItem = (background) =>
+        run(async () => {
+          const opts = startOpenOptions(background);
+          const file = await api.openRecent(item.path);
+          const doc = add(file, opts);
+          finishBackgroundOpen(doc, opts);
+        })();
+      button.onclick = (event) =>
+        openItem(Boolean(event.ctrlKey || event.metaKey));
+      button.onmousedown = (event) => {
+        if (event.button === 1) event.preventDefault();
+      };
+      button.onauxclick = (event) => {
+        if (event.button !== 1) return;
+        event.preventDefault();
+        openItem(true);
+      };
       entry.append(button);
       return entry;
     }),
@@ -1618,14 +1776,19 @@ async function closeTab(doc) {
     if (index < 0) return;
     doc.preview = null;
     if (doc === active) {
-      capture();
+      if (!isStartTab(doc)) capture();
       active = null;
     }
+    if (doc === lastActiveNote) lastActiveNote = null;
     tabs.splice(index, 1);
     readingHistory.remove(doc.id);
     updateHistoryButtons();
     previewCache.release(doc.id);
-    if (!active) {
+    if (collapseIfOnlyStart(tabs)) {
+      active = null;
+      lastActiveNote = null;
+      showHome();
+    } else if (!active) {
       const next = tabs[Math.min(index, tabs.length - 1)];
       if (next) activateTab(next);
       else showHome();
@@ -1635,6 +1798,16 @@ async function closeTab(doc) {
   } finally {
     doc.closing = false;
   }
+}
+async function closeOtherTabs(doc) {
+  for (const target of [...tabs])
+    if (target !== doc && tabs.includes(target)) await closeTab(target);
+}
+async function closeTabsToRight(doc) {
+  const index = tabs.indexOf(doc);
+  if (index < 0) return;
+  for (const target of tabs.slice(index + 1))
+    if (tabs.includes(target)) await closeTab(target);
 }
 const preserveHistoryDocs = new WeakSet();
 async function syncMovesWithHistory(fn) {
@@ -1709,7 +1882,8 @@ async function recreateNewPage({ folderId, name, initialText }) {
 const { save, checkDisk, showConflict } = createDocumentSync({
   api,
   tabs,
-  getActive: () => active,
+  getActive: () => activeNote(),
+  getRoots: () => roots,
   dirty,
   run,
   report: toast,
@@ -1855,7 +2029,7 @@ async function navigateLink(href, source = active) {
 linkHere = createLinkHere({
   content: $("#content"),
   view,
-  getActive: () => active,
+  getActive: () => activeNote(),
   render: () => {
     clearTimeout(renderingTimer);
     render(true);
@@ -1869,8 +2043,8 @@ backlinks = createBacklinks({
   content: $("#content"),
   reader: $("#reader"),
   outline: $("#outline"),
-  getActive: () => active,
-  getHeadings: () => active?.headings || [],
+  getActive: () => activeNote(),
+  getHeadings: () => activeNote()?.headings || [],
   getSettings: () => settings,
   // In Edit mode the reading view holds another note, or an older text.
   shown: () => !richActive(),
@@ -2271,7 +2445,7 @@ function scheduleBreadcrumb() {
 async function updateBreadcrumb() {
   clearTimeout(breadcrumbTimer);
   const epoch = ++breadcrumbEpoch;
-  const doc = active;
+  const doc = activeNote();
   if (!doc || !settings.showBreadcrumb || !api?.breadcrumb) {
     breadcrumb?.clear();
     return;
@@ -2334,10 +2508,16 @@ breadcrumb = createBreadcrumb({
     run(() => openChildNote(target.folderId, target.fileName))(),
 });
 
-async function openChildNote(folderId, name) {
+async function openChildNote(folderId, name, opts = {}) {
   if (!api?.openChild || !folderId || !name) return null;
   const file = await api.openChild(folderId, name);
-  return file ? add(file, { opener: active }) : null;
+  if (!file) return null;
+  const doc = add(
+    file,
+    opts.replaceStart || opts.insertAfter ? opts : { opener: activeNote() },
+  );
+  finishBackgroundOpen(doc, opts);
+  return doc;
 }
 
 async function findFolderIndex(folderId) {
@@ -2356,21 +2536,39 @@ async function findFolderIndex(folderId) {
   return null;
 }
 
-async function openFolderView(folder, { replace = false } = {}) {
+async function openFolderView(
+  folder,
+  {
+    replace = false,
+    activate = true,
+    replaceStart = null,
+    insertAfter = null,
+  } = {},
+) {
   if (!folder?.id) return null;
   const idx = await findFolderIndex(folder.id);
   const existing = idx?.path
     ? tabs.find(
-        (t) => !t.generated && t.path?.toLowerCase() === idx.path.toLowerCase(),
+        (t) =>
+          !isStartTab(t) &&
+          !t.generated &&
+          t.path?.toLowerCase() === idx.path.toLowerCase(),
       )
     : tabs.find(
         (t) =>
+          !isStartTab(t) &&
           t.generated &&
           t.generated.path?.toLowerCase() ===
             String(folder.path || "").toLowerCase(),
       );
   if (existing) {
-    activateTab(existing);
+    if (activate) {
+      if (replaceStart && tabs.includes(replaceStart)) {
+        removeStartTab(tabs, replaceStart);
+        if (active === replaceStart) active = null;
+      }
+      activateTab(existing);
+    }
     return existing;
   }
   let payload;
@@ -2388,24 +2586,68 @@ async function openFolderView(folder, { replace = false } = {}) {
       },
     };
   }
-  if (replace && active && indexView.applies(active) && !dirty(active))
-    return replaceIndexTab(active, payload);
+  const current = activeNote();
+  if (replace && current && indexView.applies(current) && !dirty(current))
+    return replaceIndexTab(current, payload);
   const genTitle =
     payload.generated?.title || payload.generated?.name || folder.name;
-  return add(
+  const doc = add(
     payload.file || {
       name: genTitle,
       path: payload.generated.path,
       text: `# ${genTitle}\n`,
       generated: payload.generated,
     },
-    { opener: active },
+    {
+      activate,
+      replaceStart,
+      insertAfter,
+      opener: replaceStart || insertAfter ? null : current,
+    },
   );
+  finishBackgroundOpen(doc, { activate });
+  return doc;
 }
 
-async function openFiles() {
+async function openFiles({ background = false } = {}) {
   if (!api) return toast(t("请运行桌面版以访问本地文件"));
-  for (const file of await api.pickFiles()) add(file);
+  const origin = isStartTab(active) ? active : null;
+  const picked = await api.pickFiles();
+  if (!picked.length) return;
+  if (!origin) {
+    for (const file of picked) add(file);
+    return;
+  }
+  if (background) {
+    let after = origin;
+    for (const file of picked) {
+      const doc = add(file, {
+        activate: false,
+        insertAfter: after && !after.groupId ? after : null,
+      });
+      if (doc && !doc.groupId) after = doc;
+    }
+    updateTabs();
+    scheduleSession();
+    return;
+  }
+  let replaced = false,
+    after = null;
+  for (const file of picked) {
+    if (!replaced && tabs.includes(origin)) {
+      const doc = add(file, { activate: true, replaceStart: origin });
+      if (doc) {
+        replaced = true;
+        after = doc;
+      }
+    } else {
+      const doc = add(file, {
+        activate: true,
+        insertAfter: after && !after.groupId ? after : null,
+      });
+      if (doc && !doc.groupId) after = doc;
+    }
+  }
 }
 const {
   openFolder,
@@ -2427,7 +2669,7 @@ const {
 } = createLibrary({
   api,
   roots,
-  getActive: () => active,
+  getActive: () => activeNote(),
   getSettings: () => settings,
   add,
   run,
@@ -2602,6 +2844,19 @@ async function openSearchResult(path, hit, terms) {
   );
 }
 function contextMenu(e, doc) {
+  if (isStartTab(doc)) {
+    const index = tabs.indexOf(doc);
+    showContext(e, [
+      [t("关闭"), () => closeTab(doc), false],
+      [t("关闭其他"), () => closeOtherTabs(doc), tabs.length <= 1],
+      [
+        t("关闭右侧"),
+        () => closeTabsToRight(doc),
+        index < 0 || index >= tabs.length - 1,
+      ],
+    ]);
+    return;
+  }
   showContext(e, [
     [t("在文件夹中显示"), () => api.reveal(doc.fileId), !doc.fileId],
     [t("刷新文件"), () => checkDisk(doc, true), !doc.fileId],
@@ -2612,8 +2867,8 @@ function contextMenu(e, doc) {
 const { showContext, dismiss: dismissMenus } = createMenus({
   run,
   appMenuEntries: () => [
-    [t("导出 PDF…"), "", commands.exportPDF, !active || exporting],
-    [t("导出 HTML…"), "", commands.exportHTML, !active || exporting],
+    [t("导出 PDF…"), "", commands.exportPDF, !activeNote() || exporting],
+    [t("导出 HTML…"), "", commands.exportHTML, !activeNote() || exporting],
   ],
 });
 // Right-click in the library: new, rename, reveal, Recycle Bin; a library
@@ -2782,7 +3037,8 @@ function zoom(delta) {
     Math.min(200, delta === 0 ? 100 : settings.zoom + delta),
   );
   applySettings();
-  if (active) requestAnimationFrame(() => active && restore(active));
+  const doc = activeNote();
+  if (doc) requestAnimationFrame(() => activeNote() === doc && restore(doc));
   scheduleSession();
 }
 // The sidebar at its set width, or narrower when the window leaves less.
@@ -2821,7 +3077,7 @@ function applySettings() {
       doc.rich = null;
     }
     previewCache.clear();
-    if (active) render(true);
+    if (activeNote()) render(true);
   }
   paintAiSettings?.();
   refreshColorButtons();
@@ -2881,12 +3137,12 @@ function changeSettings(patch) {
   if (geometryChanged) capture();
   Object.assign(settings, patch);
   applySettings();
-  if ("richEdit" in patch && active) render(false);
+  if ("richEdit" in patch && activeNote()) render(false);
   if ("searchExclude" in patch) showExcluded();
   if ("groupCounts" in patch) updateTabs();
   if ("showBreadcrumb" in patch) updateBreadcrumb();
   if (patch.sidebar === true) run(followCurrentFolder)();
-  const doc = active;
+  const doc = activeNote();
   if (doc && geometryChanged)
     requestAnimationFrame(() => {
       if (active === doc) restore(doc);
@@ -2908,7 +3164,8 @@ async function flushSession() {
   if (!api) return;
   capture();
   const drafts = new Map();
-  const entries = tabs.map((t) => {
+  const persisted = tabs.filter((t) => shouldPersistTab(t, dirty));
+  const entries = persisted.map((t) => {
     const changed = dirty(t);
     if (changed) drafts.set(t.id, t.epoch);
     return {
@@ -2935,7 +3192,7 @@ async function flushSession() {
     await api.session({
       settings,
       roots: roots.map((r) => r.id),
-      active: active?.path || active?.id,
+      active: sessionActiveKey(tabs, active, lastActiveNote, dirty),
       tabs: entries,
     });
   } catch (error) {
@@ -2950,26 +3207,53 @@ async function flushSession() {
 const commands = {
   back: () => hardwareNavigation(-1, "native"),
   forward: () => hardwareNavigation(1, "native"),
-  open: openFiles,
+  open: () => openFiles(),
   folder: openFolder,
-  new: () => {
+  newTab: () => {
+    const res = openStartTabEntry(tabs, createStartDoc);
+    if (res.tab) activateTab(res.tab);
+  },
+  new: ({ background = false } = {}) => {
     // With the default properties when asked (Settings → Editing); as
     // written it is not an unsaved change.
     const text = settings.newNoteProperties
       ? templateNote(settings.propertyTemplate, {})
       : "";
-    const doc = add({ name: t("未命名.md"), text }, { opener: active });
+    const origin = isStartTab(active) ? active : null;
+    if (origin && background) {
+      const doc = add(
+        { name: t("未命名.md"), text },
+        { activate: false, insertAfter: origin },
+      );
+      if (doc) {
+        doc.mode = "edit";
+        updateTabs();
+        scheduleSession();
+      }
+      return;
+    }
+    const doc = add(
+      { name: t("未命名.md"), text },
+      origin ? { replaceStart: origin } : { opener: activeNote() },
+    );
     if (doc) editNewNote(doc);
   },
   save: () => {
-    if (active?.generated) return toast(t("自动生成的目录为只读视图"));
+    const doc = activeNote();
+    if (!doc) return;
+    if (doc.generated) return toast(t("自动生成的目录为只读视图"));
     return save();
   },
   saveAs: () => {
-    if (active?.generated) return toast(t("自动生成的目录为只读视图"));
+    const doc = activeNote();
+    if (!doc) return;
+    if (doc.generated) return toast(t("自动生成的目录为只读视图"));
     return save(true);
   },
-  refresh: () => checkDisk(active, true),
+  refresh: () => {
+    const doc = activeNote();
+    if (doc) return checkDisk(doc, true);
+  },
   exportHTML: () => exportActive("html"),
   exportPDF: () => exportActive("pdf"),
   read: () => setMode("read"),
@@ -2995,9 +3279,14 @@ const commands = {
 };
 let exporting = false;
 async function exportActive(format) {
-  if (!active || exporting) return;
+  const current = activeNote();
+  if (!current || exporting) return;
   exporting = true;
-  const doc = { text: active.text, fileId: active.fileId, name: active.name };
+  const doc = {
+    text: current.text,
+    fileId: current.fileId,
+    name: current.name,
+  };
   try {
     const { exportNote } = await import("./export.js");
     const result = await exportNote(format, {
@@ -3018,13 +3307,15 @@ async function exportActive(format) {
   }
 }
 for (const [id, fn] of Object.entries({
-  open: openFiles,
+  open: () => openFiles(),
   folder: openFolder,
   "folder-empty": openFolder,
-  "start-open": openFiles,
+  "start-open": (event) =>
+    openFiles({ background: Boolean(event?.ctrlKey || event?.metaKey) }),
   "start-folder": openFolder,
-  "start-new": commands.new,
-  new: commands.new,
+  "start-new": (event) =>
+    commands.new({ background: Boolean(event?.ctrlKey || event?.metaKey) }),
+  new: commands.newTab,
   save: commands.save,
   "width-toggle": () => changeSettings({ wide: !settings.wide }),
   "zoom-out": () => zoom(-10),
@@ -3039,6 +3330,20 @@ for (const [id, fn] of Object.entries({
   "outline-toggle": () => changeSettings({ outline: !settings.outline }),
 }))
   $("#" + id).onclick = run(fn);
+for (const [id, fn] of Object.entries({
+  "start-open": () => openFiles({ background: true }),
+  "start-new": () => commands.new({ background: true }),
+})) {
+  const el = $("#" + id);
+  el.onmousedown = (event) => {
+    if (event.button === 1) event.preventDefault();
+  };
+  el.onauxclick = (event) => {
+    if (event.button !== 1) return;
+    event.preventDefault();
+    run(fn)();
+  };
+}
 for (const b of document.querySelectorAll("button[data-mode]"))
   b.onclick = () => setMode(b.dataset.mode);
 wireAppearance(changeSettings, {
@@ -3059,7 +3364,7 @@ marks = createMarks({
   content: $("#content"),
   reader: $("#reader"),
   button: $("#marks-button"),
-  getActive: () => active,
+  getActive: () => activeNote(),
   add: (file) => add(file),
   jump: (from) => jump(from),
   report: toast,
@@ -3078,7 +3383,7 @@ proposals = createProposals({
   bar: $("#proposal-bar"),
   button: $("#proposals-button"),
   content: $("#content"),
-  getActive: () => active,
+  getActive: () => activeNote(),
   tabs,
   add,
   closeTab,
@@ -3118,7 +3423,8 @@ wireSidebarWidth({
   },
   capture,
   restore: () => {
-    if (active) restore(active);
+    const doc = activeNote();
+    if (doc) restore(doc);
   },
 });
 wireSplitPane({
@@ -3128,7 +3434,8 @@ wireSplitPane({
   capture,
   applySettings,
   restore: () => {
-    if (active) restore(active);
+    const doc = activeNote();
+    if (doc) restore(doc);
   },
   changed: scheduleSession,
 });
@@ -3203,10 +3510,11 @@ document.addEventListener("keydown", (e) => {
   // anywhere else it searches the rendered note.
   if (key === "f" && !e.shiftKey && !e.altKey) {
     if (e.defaultPrevented || e.target.closest?.("#editor")) return;
-    if (!active || active.mode === "source") return;
+    const doc = activeNote();
+    if (!doc || doc.mode === "source") return;
     e.preventDefault();
     // Edit mode: find in the editor, with replace.
-    if (richActive()) return richEditor.find("");
+    if (richActive(doc)) return richEditor.find("");
     findBar.open();
     return;
   }
@@ -3214,6 +3522,7 @@ document.addEventListener("keydown", (e) => {
     o: e.shiftKey ? "folder" : "open",
     s: e.shiftKey ? "saveAs" : "save",
     n: "new",
+    t: !e.shiftKey && !e.altKey ? "newTab" : null,
     r: "refresh",
     1: "read",
     2: "edit",
@@ -3275,7 +3584,8 @@ async function untouchedLegacyWelcome(entry) {
 // Code rendered before highlight.js loaded is plain; re-render such notes once.
 onHighlighterReady(() => {
   for (const t of tabs) if (mayContainCode(t.text)) t.htmlText = null;
-  if (active && mayContainCode(active.text)) render(true);
+  const doc = activeNote();
+  if (doc && mayContainCode(doc.text)) render(true);
 });
 // Warm the preview path while the app is idle: the first link preview or
 // backlink card otherwise waited for KaTeX, the highlighter and a cold first
@@ -3321,6 +3631,7 @@ if (api) {
     settings = normalizeSettings({ ...settings, ...boot.settings });
     applySettings();
     for (const entry of boot.restored || []) {
+      if (entry.kind === "start") continue;
       // Retire only the exact unedited app-generated welcome. Never alter a user document.
       if (await untouchedLegacyWelcome(entry)) continue;
       const initial = entry.generated

@@ -445,7 +445,7 @@ test("image picker inserts relative attachment path; narrow toolbar does not ove
   expect(geometry.scroll).toBeLessThanOrEqual(geometry.width);
   expect(geometry.height).toBeLessThan(200);
   await page.screenshot({ path: ".local/editor-narrow-v015.png" });
-  await page.getByRole("button", { name: "新笔记", exact: true }).click();
+  await page.keyboard.press("Control+n");
   await page.getByRole("button", { name: "编辑", exact: true }).click();
   await page.getByRole("button", { name: "插入图片", exact: true }).click();
   await expect(page.locator("#toast")).toContainText("先保存");

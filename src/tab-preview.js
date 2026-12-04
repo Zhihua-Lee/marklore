@@ -111,7 +111,7 @@ export function createTabPreview({ host, find, active, dirty }) {
   async function show(node, token) {
     if (token !== generation) return;
     const doc = find(node.dataset.id);
-    if (!doc || !node.isConnected) return hide();
+    if (!doc || doc.kind === "start" || !node.isConnected) return hide();
     name.textContent = doc.name;
     path.textContent = doc.path || t("未保存的笔记");
     state.textContent = dirty(doc) ? t("● 未保存") : "";
@@ -145,6 +145,7 @@ export function createTabPreview({ host, find, active, dirty }) {
   function enter(node) {
     if (node === origin) return;
     hide();
+    if (find(node.dataset.id)?.kind === "start") return;
     if (node === quiet) return;
     origin = node;
     const token = generation;

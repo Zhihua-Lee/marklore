@@ -286,6 +286,10 @@ main {
   border-left: 1px solid var(--line);
   padding-left: 6px;
 }
+.toolbar:has(> .modes[hidden]) .reading-tools {
+  border-left: 0;
+  padding-left: 0;
+}
 .modes {
   position: relative;
   isolation: isolate;

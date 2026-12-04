@@ -17,12 +17,15 @@ export function readingWeight({
   // (measured against the previous default): auto reads 100 heavier, and
   // 150 lighter again on a dark page, where light strokes spread (chosen by
   // eye with the serif tuning page, 2026-12-01). From 2x up text is drawn
-  // with greyscale smoothing and light strokes hardly spread, so a dark page
-  // drops only 50 (chosen by eye on a 3.5x display, 2026-12-01).
-  if (typeface === "serif")
+  // with greyscale smoothing and light strokes hardly spread: a dark page
+  // drops only 50 (chosen by eye on a 3.5x display, 2026-12-01), and a light
+  // page read too heavy at 500, so both pages sit at 450 there (2026-12-04).
+  if (typeface === "serif") {
+    if (dpr >= 2) return 400 + 100 - SERIF_DROP_HIDPI;
     return theme === "dark"
-      ? 400 + 100 - (dpr >= 2 ? SERIF_DARK_DROP_HIDPI : SERIF_DARK_DROP)
+      ? 400 + 100 - SERIF_DARK_DROP
       : (dpr <= 1.25 ? 450 : 400) + 100;
+  }
   return dpr <= 1.25 && theme !== "dark" ? 450 : 400;
 }
 
@@ -32,13 +35,13 @@ export function readingWeight({
 // their own offsets per script. Each is a CSS weight step whose Chinese face
 // is pinned to its own weight (reading-fonts.js).
 export const SERIF_DARK_DROP = 150;
-export const SERIF_DARK_DROP_HIDPI = 50;
-// Auto weight on a dark page at 2x and up: strong text and headings sit one
-// step further above the body, or they hardly stand out (owner, 2026-12-01).
+export const SERIF_DROP_HIDPI = 50;
+// Auto weight on a dark page at 2x and up: strong text and headings sit two
+// steps further above the body, or they hardly stand out (2026-12-04).
 export const serifEmphasisLift = ({ weight, dpr, theme }) => {
   const n = Number(weight);
   const chosen = n === 600 || WEIGHT_STEPS.includes(n);
-  return !chosen && theme === "dark" && dpr >= 2 ? 50 : 0;
+  return !chosen && theme === "dark" && dpr >= 2 ? 100 : 0;
 };
 export const SERIF_OFFSETS = Object.freeze({
   body: { latin: 0, cjk: 100 },

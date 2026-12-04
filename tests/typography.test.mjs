@@ -98,10 +98,12 @@ test("fluid note size scales smoothly between 1366px and 1920px viewports", () =
   );
 });
 
-test("auto weight reads 100 heavier for the serif pairing, 150 lighter on dark; chosen steps stay as chosen", () => {
+test("auto weight reads 100 heavier for the serif pairing, 150 lighter on dark, 450 on both from 2x; chosen steps stay as chosen", () => {
   for (const [dpr, theme, base, serif] of [
     [1, "light", 450, 550],
-    [2, "light", 400, 500],
+    [1.5, "light", 400, 500],
+    [2, "light", 400, 450],
+    [3.5, "light", 400, 450],
     [1, "dark", 400, 350],
     [1.5, "dark", 400, 350],
     [2, "dark", 400, 450],
@@ -127,18 +129,40 @@ test("serif strong text and headings take their own Latin and Chinese offsets", 
   });
   assert.deepEqual(serifWeights(350).strong, { weight: 500, cjk: 675 });
   assert.equal(serifWeights(700).strong.cjk, 900);
-  assert.deepEqual(serifWeights(450, 50), {
+  assert.deepEqual(serifWeights(450, 100), {
     body: { weight: 450, cjk: 550 },
-    strong: { weight: 650, cjk: 825 },
-    heading: { weight: 625, cjk: 800 },
+    strong: { weight: 700, cjk: 875 },
+    heading: { weight: 675, cjk: 850 },
   });
   for (const [weight, dpr, theme, lift] of [
-    ["auto", 3.5, "dark", 50],
-    ["auto", 2, "dark", 50],
+    ["auto", 3.5, "dark", 100],
+    ["auto", 2, "dark", 100],
     ["auto", 1.5, "dark", 0],
+    ["auto", 2, "light", 0],
     ["auto", 3.5, "light", 0],
     [450, 3.5, "dark", 0],
     [600, 3.5, "dark", 0],
   ])
     assert.equal(serifEmphasisLift({ weight, dpr, theme }), lift);
+});
+
+test("serif body, strong and heading weights by page and scale", () => {
+  const latin = (weight, dpr, theme) => {
+    const body = readingWeight({ weight, dpr, theme, typeface: "serif" });
+    const w = serifWeights(body, serifEmphasisLift({ weight, dpr, theme }));
+    return [w.body.weight, w.strong.weight, w.heading.weight];
+  };
+  for (const [weight, dpr, theme, expected] of [
+    ["auto", 2, "light", [450, 600, 575]],
+    ["auto", 3.5, "light", [450, 600, 575]],
+    ["auto", 2, "dark", [450, 700, 675]],
+    ["auto", 3.5, "dark", [450, 700, 675]],
+    ["auto", 1, "light", [550, 700, 675]],
+    ["auto", 1.5, "light", [500, 650, 625]],
+    ["auto", 1, "dark", [350, 500, 475]],
+    ["auto", 1.5, "dark", [350, 500, 475]],
+    [450, 2, "dark", [450, 600, 575]],
+    [300, 3.5, "light", [300, 450, 425]],
+  ])
+    assert.deepEqual(latin(weight, dpr, theme), expected);
 });

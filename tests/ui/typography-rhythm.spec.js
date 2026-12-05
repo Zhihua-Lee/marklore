@@ -300,7 +300,7 @@ test("readingStyle modes (standard, relaxed, compact) match spec rhythm, Read ==
     [std.pToH2, 25.6],
     [std.h2ToP, 15.6],
     [std.olToBq, 20.8],
-    [std.mathGap, 28],
+    [std.mathGap, 16.8],
     [std.tableGap, 22.4],
     [std.codeGap, 20],
     [std.detailsGap, 17.6],
@@ -353,7 +353,7 @@ test("readingStyle modes (standard, relaxed, compact) match spec rhythm, Read ==
     [rel.pToH2, 25.6 * 1.15],
     [rel.h2ToP, 15.6 * 1.15],
     [rel.olToBq, 20.8 * 1.15],
-    [rel.mathGap, 28 * 1.15],
+    [rel.mathGap, 16.8 * 1.15],
     [rel.tableGap, 22.4 * 1.15],
     [rel.codeGap, 20 * 1.15],
     [rel.detailsGap, 17.6 * 1.15],
@@ -722,17 +722,16 @@ test("bundled variable Noto Sans SC renders real variable weights 300-550 and ga
     }
 
     const autoState = await inspect(page);
-    // Serif pairing: auto reads 100 heavier (550 at DPR <= 1.25 light);
-    // strong text +150, headings +125 (typography.js serifWeights).
-    expect(autoState.varWeight).toBe(550);
-    expect(autoState.varWght).toBe(550);
-    expect(autoState.strongVar).toBe(700);
-    expect(autoState.pWeight).toBe("550");
+    // Serif pairing (D): light auto sets body 400, strong 750, heading 725 at every scale.
+    expect(autoState.varWeight).toBe(400);
+    expect(autoState.varWght).toBe(400);
+    expect(autoState.strongVar).toBe(750);
+    expect(autoState.pWeight).toBe("400");
     expect(autoState.pVariation).toBe("normal");
-    expect(autoState.h2Weight).toBe("675");
-    expect(autoState.strongWeight).toBe("700");
-    expect(autoState.thWeight).toBe("700");
-    expect(autoState.summaryWeight).toBe("700");
+    expect(autoState.h2Weight).toBe("725");
+    expect(autoState.strongWeight).toBe("750");
+    expect(autoState.thWeight).toBe("750");
+    expect(autoState.summaryWeight).toBe("750");
 
     const autoFonts = await probeCjkFonts(page);
     expect(
@@ -803,10 +802,11 @@ test("bundled variable Noto Sans SC renders real variable weights 300-550 and ga
       await page.locator("#appearance-close").click();
       await page.locator("#theme").click();
       const darkThemeState = await inspect(page);
-      // A dark page sets the serif pairing 150 lighter (350), strong +150.
+      // Dark page sets serif Auto body 350, strong 750, heading 725.
       expect(darkThemeState.varWeight).toBe(350);
       expect(darkThemeState.varWght).toBe(350);
-      expect(darkThemeState.strongVar).toBe(500);
+      expect(darkThemeState.strongVar).toBe(750);
+      expect(darkThemeState.h2Weight).toBe("725");
     }
     await ctx.close();
   }
@@ -818,8 +818,9 @@ test("bundled variable Noto Sans SC renders real variable weights 300-550 and ga
   const hiPage = await ctxHi.newPage();
   await boot(hiPage, FIXTURE);
   const hiState = await inspect(hiPage);
-  expect(hiState.varWeight).toBe(500);
-  expect(hiState.varWght).toBe(500);
+  expect(hiState.varWeight).toBe(400);
+  expect(hiState.varWght).toBe(400);
+  expect(hiState.strongVar).toBe(750);
   await ctxHi.close();
 });
 
@@ -856,7 +857,7 @@ test("build-gated typography comparison lab toggles Read and Edit live when enab
         fw: getComputedStyle(el).fontWeight,
       }));
     expect(readPara.w).toBe(680);
-    expect(readPara.fw).toBe("550");
+    expect(readPara.fw).toBe("400");
     return;
   }
 
@@ -973,7 +974,7 @@ test("build-gated typography comparison lab toggles Read and Edit live when enab
     };
   });
   expect(defEdit.w).toBe(680);
-  expect(defEdit.fw).toBe("500");
+  expect(defEdit.fw).toBe("350");
   expect(defEdit.typefaceAttr).toBe("serif");
   expect(defEdit.attrs).toBe(0);
   await page.locator("#theme").click();
@@ -983,5 +984,5 @@ test("build-gated typography comparison lab toggles Read and Edit live when enab
       .locator("#rich .ProseMirror p")
       .first()
       .evaluate((p) => getComputedStyle(p).fontWeight),
-  ).toBe("550");
+  ).toBe("400");
 });

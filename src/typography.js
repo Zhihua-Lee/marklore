@@ -1,7 +1,28 @@
 export const WEIGHT_STEPS = Object.freeze([300, 350, 400, 450, 500, 550]);
 
-// Target optical weight: `auto` lifts thin low-DPI light strokes (450),
-// while higher DPR, dark mode, or the v0.6.4 comparison rule stay at 400.
+const isChosenWeight = (weight) => {
+  const n = Number(weight);
+  return n === 600 || WEIGHT_STEPS.includes(n);
+};
+
+// Serif pairing weights when the weight setting is on Auto (D, 2026-12-05):
+// applies at every display scale, with headings keeping their -25 offset from
+// strong in both Latin and Chinese.
+export const SERIF_AUTO_WEIGHTS = Object.freeze({
+  light: Object.freeze({
+    body: Object.freeze({ weight: 400, cjk: 500 }),
+    strong: Object.freeze({ weight: 750, cjk: 900 }),
+    heading: Object.freeze({ weight: 725, cjk: 875 }),
+  }),
+  dark: Object.freeze({
+    body: Object.freeze({ weight: 350, cjk: 450 }),
+    strong: Object.freeze({ weight: 750, cjk: 900 }),
+    heading: Object.freeze({ weight: 725, cjk: 875 }),
+  }),
+});
+
+// Target optical weight: `auto` lifts thin low-DPI light strokes (450) for
+// sans typefaces, while serif Auto uses SERIF_AUTO_WEIGHTS at every scale.
 export function readingWeight({
   weight,
   dpr = typeof devicePixelRatio === "number" ? devicePixelRatio : 1,
@@ -13,49 +34,37 @@ export function readingWeight({
   if (n === 600) return 550;
   if (WEIGHT_STEPS.includes(n)) return n;
   if (autoRule === "v064") return 400;
-  // Source Serif is lighter than the sans faces at the same nominal weight
-  // (measured against the previous default): auto reads 100 heavier, and
-  // 150 lighter again on a dark page, where light strokes spread (chosen by
-  // eye with the serif tuning page, 2026-12-01). From 2x up text is drawn
-  // with greyscale smoothing and light strokes hardly spread: a dark page
-  // drops only 50 (chosen by eye on a 3.5x display, 2026-12-01), and a light
-  // page read too heavy at 500, so both pages sit at 450 there (2026-12-04).
   if (typeface === "serif") {
-    if (dpr >= 2) return 400 + 100 - SERIF_DROP_HIDPI;
     return theme === "dark"
-      ? 400 + 100 - SERIF_DARK_DROP
-      : (dpr <= 1.25 ? 450 : 400) + 100;
+      ? SERIF_AUTO_WEIGHTS.dark.body.weight
+      : SERIF_AUTO_WEIGHTS.light.body.weight;
   }
   return dpr <= 1.25 && theme !== "dark" ? 450 : 400;
 }
 
-// The serif pairing's weights from its body weight. Source Serif darkens
-// faster than Noto Serif SC as the weight rises (both strokes thicken in
-// Latin, mostly the verticals in Song), so strong text and headings take
+// The serif pairing's weights from an explicit body weight. Source Serif
+// darkens faster than Noto Serif SC as the weight rises (both strokes thicken
+// in Latin, mostly the verticals in Song), so strong text and headings take
 // their own offsets per script. Each is a CSS weight step whose Chinese face
 // is pinned to its own weight (reading-fonts.js).
-export const SERIF_DARK_DROP = 150;
-export const SERIF_DROP_HIDPI = 50;
-// Auto weight on a dark page at 2x and up: strong text and headings sit two
-// steps further above the body, or they hardly stand out (2026-12-04).
-export const serifEmphasisLift = ({ weight, dpr, theme }) => {
-  const n = Number(weight);
-  const chosen = n === 600 || WEIGHT_STEPS.includes(n);
-  return !chosen && theme === "dark" && dpr >= 2 ? 100 : 0;
-};
 export const SERIF_OFFSETS = Object.freeze({
   body: { latin: 0, cjk: 100 },
   strong: { latin: 150, cjk: 325 },
   heading: { latin: 125, cjk: 300 },
 });
-export function serifWeights(body, lift = 0) {
-  const at = (role) => {
-    const up = role === "body" ? 0 : lift;
-    return {
-      weight: body + SERIF_OFFSETS[role].latin + up,
-      cjk: Math.min(900, body + SERIF_OFFSETS[role].cjk + up),
-    };
-  };
+export function serifWeights(
+  body,
+  { weight, theme = "light", autoRule = "new" } = {},
+) {
+  if (weight !== undefined && !isChosenWeight(weight) && autoRule !== "v064") {
+    return theme === "dark"
+      ? SERIF_AUTO_WEIGHTS.dark
+      : SERIF_AUTO_WEIGHTS.light;
+  }
+  const at = (role) => ({
+    weight: body + SERIF_OFFSETS[role].latin,
+    cjk: Math.min(900, body + SERIF_OFFSETS[role].cjk),
+  });
   return { body: at("body"), strong: at("strong"), heading: at("heading") };
 }
 

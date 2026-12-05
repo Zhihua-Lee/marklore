@@ -591,6 +591,16 @@
 :root:not([data-reading-style="compact"])
   #rich
   .ProseMirror
+  > :is(ul, ol)[data-rich-sec-first]:has(
+    > li:first-child > .math-block:nth-child(1 of :not(.anchor-only))
+  ) {
+  margin-top: calc(
+    var(--rich-head-mb, 0px) + max(var(--gap-list-mt), var(--gap-math-y))
+  );
+}
+:root:not([data-reading-style="compact"])
+  #rich
+  .ProseMirror
   > blockquote[data-rich-sec-first] {
   margin-top: calc(var(--rich-head-mb, 0px) + var(--gap-bq-y));
 }

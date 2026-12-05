@@ -335,7 +335,7 @@ test("typeface and weight retain mathematical bold, italic and actual CJK font s
       expect(typography.cjkBold.weight).toBe("700");
       expect(typography.cjk.size / typography.prose.size).toBeCloseTo(1, 3);
       expect(typography.cjkBold.size / typography.prose.size).toBeCloseTo(1, 3);
-      expect(typography.sizeRatio).toBeCloseTo(1.21, 2);
+      expect(typography.sizeRatio).toBeCloseTo(1.05, 2);
       for (const styles of [typography.prose, typography.math]) {
         expect(styles.transform).toBe("none");
         expect(styles.stroke).toBe("0px");
@@ -618,20 +618,21 @@ test("text antialiasing row appears only in desktop builds and yahei HTML export
   });
   expect(serifExport.css).toMatch(/noto-serif-sc-[0-9]+-wght-normal/);
   expect(serifExport.css).toMatch(/source-serif-4-latin-standard-normal/);
-  // Chinese body text is pinned 100 above the body weight (strong text and
-  // headings 175 above theirs); Latin is scaled to sit with Chinese.
+  // Serif Auto light sets body 400 (CJK 500), headings 725 (CJK 875),
+  // strong 750 (CJK 900); Latin is scaled to sit with Chinese, math uses
+  // look A scales.
   expect(serifExport.css).toMatch(
-    /font-weight: (\d+);\s*font-variation-settings: "wght" (\d+)/,
+    /font-weight: 400;\s*font-variation-settings: "wght" 500/,
   );
-  const [, step, pinned] = serifExport.css.match(
-    /font-weight: (\d+);\s*font-variation-settings: "wght" (\d+)/,
-  );
-  expect(Number(pinned) - Number(step)).toBe(100);
   expect(serifExport.css).toMatch(
-    new RegExp(
-      `font-weight: ${Number(step) + 150};\\s*font-variation-settings: "wght" ${Number(step) + 325}`,
-    ),
+    /font-weight: 725;\s*font-variation-settings: "wght" 875/,
   );
+  expect(serifExport.css).toMatch(
+    /font-weight: 750;\s*font-variation-settings: "wght" 900/,
+  );
+  expect(serifExport.css).toMatch(/--math-inline-scale:\s*0\.96/);
+  expect(serifExport.css).toMatch(/--math-display-scale:\s*1\.06/);
+  expect(serifExport.css).toMatch(/--pad-math-y:\s*0\.125em/);
   expect(serifExport.css).toMatch(/size-adjust: 104%/);
   expect(serifExport.css).not.toMatch(/noto-sans-sc/i);
   expect(serifExport.css).toMatch(

@@ -50,16 +50,16 @@
   font-weight: var(--inline-code-weight, 400);
 }
 :root[data-typeface="serif"] .prose .formula > .katex {
-  font-size: 1em;
+  font-size: 0.96em;
 }
 :root[data-typeface="serif"] .prose .formula > .katex .cjk_fallback {
-  font-size: 1em;
+  font-size: calc(1em / 0.96);
 }
 :root[data-typeface="serif"] .prose .katex-display > .katex {
-  font-size: 1.1616em;
+  font-size: 1.06em;
 }
 :root[data-typeface="serif"] .prose .katex-display .cjk_fallback {
-  font-size: calc(1em / 1.1616);
+  font-size: calc(1em / 1.06);
 }
 :root[data-wide="true"] .prose {
   max-width: none;
@@ -81,8 +81,11 @@
 }
 .prose .katex .cjk_fallback {
   font-family: var(--font-note);
-  /* CJK already has full-em glyphs; only Latin math needs the 1.21 optical scale. */
-  font-size: 0.826446em;
+  /* CJK already has full-em glyphs; keep embedded CJK at 1em body size. */
+  font-size: calc(1em / 1.05);
+}
+.prose .katex-display .cjk_fallback {
+  font-size: calc(1em / 1.12);
 }
 .topbar > .icon {
   flex: none;

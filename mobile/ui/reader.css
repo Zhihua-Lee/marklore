@@ -95,10 +95,11 @@
   --pad-details: 10px 14px;
   --gap-details-inner: 0.6em;
   --gap-fm-mb: 1em;
-  --gap-math-y: 1.4em;
-  --pad-math-y: 0.4em;
-  --gap-li-math-mt: 0.85em;
-  --gap-li-math-mb: 1em;
+  --gap-math-y: calc(1.05em * var(--gap-scale));
+  --gap-math-pair: calc(1.25em * var(--gap-scale));
+  --pad-math-y: 0.125em;
+  --gap-li-math-mt: var(--gap-math-y);
+  --gap-li-math-mb: var(--gap-math-y);
   --fn-sep-display: block;
   --fn-mt: 1.5em;
   --fn-pt: 0.5em;
@@ -731,6 +732,11 @@ button:disabled {
   user-select: text;
 }
 
+.prose strong,
+.prose b {
+  font-weight: var(--strong-weight);
+}
+
 .mobile-note-empty {
   color: var(--muted);
   text-align: center;
@@ -750,7 +756,37 @@ button:disabled {
 }
 
 .prose .katex {
-  font-size: 1.15em;
+  font-size: 1.05em;
+}
+
+.prose .katex-display > .katex {
+  font-size: 1.12em;
+  line-height: 1;
+}
+
+.prose .katex .cjk_fallback {
+  font-family: var(--font-note);
+  font-size: calc(1em / 1.05);
+}
+
+.prose .katex-display .cjk_fallback {
+  font-size: calc(1em / 1.12);
+}
+
+:root[data-typeface="serif"] .prose .formula > .katex {
+  font-size: 0.96em;
+}
+
+:root[data-typeface="serif"] .prose .formula > .katex .cjk_fallback {
+  font-size: calc(1em / 0.96);
+}
+
+:root[data-typeface="serif"] .prose .katex-display > .katex {
+  font-size: 1.06em;
+}
+
+:root[data-typeface="serif"] .prose .katex-display .cjk_fallback {
+  font-size: calc(1em / 1.06);
 }
 
 .prose .math-block {
@@ -762,12 +798,20 @@ button:disabled {
   padding: var(--pad-math-y) 0;
 }
 
+.prose .math-block + .math-block {
+  margin-top: var(--gap-math-pair);
+}
+
 .prose .math-block .katex-display {
   margin: 0;
 }
 
 .prose li > .math-block {
   margin: var(--gap-li-math-mt) 0 var(--gap-li-math-mb);
+}
+
+.prose li > .math-block + .math-block {
+  margin-top: var(--gap-math-pair);
 }
 
 .prose .math-error {
@@ -855,6 +899,20 @@ button:disabled {
 .prose ol {
   margin: var(--gap-list-mt) 0 var(--gap-list-mb);
   padding-left: 1.5em;
+}
+
+.prose
+  :is(ul, ol):where(
+    :has(> li:first-child > .math-block:nth-child(1 of :not(.anchor-only)))
+  ) {
+  margin-top: max(var(--gap-list-mt), var(--gap-math-y));
+}
+
+.prose
+  :is(ul, ol):where(
+    :has(> li:last-child > .math-block:nth-last-child(1 of :not(.anchor-only)))
+  ) {
+  margin-bottom: max(var(--gap-list-mb), var(--gap-math-y));
 }
 
 .prose li {

@@ -11,7 +11,6 @@ import {
   fluidFactor,
   noteSize,
   serifWeights,
-  serifEmphasisLift,
   subsetFontCss,
 } from "../src/typography.js";
 
@@ -98,16 +97,19 @@ test("fluid note size scales smoothly between 1366px and 1920px viewports", () =
   );
 });
 
-test("auto weight reads 100 heavier for the serif pairing, 150 lighter on dark, 450 on both from 2x; chosen steps stay as chosen", () => {
+test("serif Auto uses D weights across every display scale; sans and chosen steps stay unchanged", () => {
   for (const [dpr, theme, base, serif] of [
-    [1, "light", 450, 550],
-    [1.5, "light", 400, 500],
-    [2, "light", 400, 450],
-    [3.5, "light", 400, 450],
+    [1, "light", 450, 400],
+    [1.25, "light", 450, 400],
+    [1.5, "light", 400, 400],
+    [1.75, "light", 400, 400],
+    [2, "light", 400, 400],
+    [3.5, "light", 400, 400],
     [1, "dark", 400, 350],
     [1.5, "dark", 400, 350],
-    [2, "dark", 400, 450],
-    [3.5, "dark", 400, 450],
+    [1.75, "dark", 400, 350],
+    [2, "dark", 400, 350],
+    [3.5, "dark", 400, 350],
   ]) {
     assert.equal(
       readingWeight({ weight: "auto", dpr, theme, typeface: "serif" }),
@@ -121,7 +123,7 @@ test("auto weight reads 100 heavier for the serif pairing, 150 lighter on dark, 
   assert.equal(readingWeight({ weight: 400, dpr: 2, typeface: "serif" }), 400);
 });
 
-test("serif strong text and headings take their own Latin and Chinese offsets", () => {
+test("serif strong text and headings take Auto D weights or explicit Latin/Chinese offsets", () => {
   assert.deepEqual(serifWeights(500), {
     body: { weight: 500, cjk: 600 },
     strong: { weight: 650, cjk: 825 },
@@ -129,40 +131,56 @@ test("serif strong text and headings take their own Latin and Chinese offsets", 
   });
   assert.deepEqual(serifWeights(350).strong, { weight: 500, cjk: 675 });
   assert.equal(serifWeights(700).strong.cjk, 900);
-  assert.deepEqual(serifWeights(450, 100), {
-    body: { weight: 450, cjk: 550 },
-    strong: { weight: 700, cjk: 875 },
-    heading: { weight: 675, cjk: 850 },
+  assert.deepEqual(serifWeights(400, { weight: "auto", theme: "light" }), {
+    body: { weight: 400, cjk: 500 },
+    strong: { weight: 750, cjk: 900 },
+    heading: { weight: 725, cjk: 875 },
   });
-  for (const [weight, dpr, theme, lift] of [
-    ["auto", 3.5, "dark", 100],
-    ["auto", 2, "dark", 100],
-    ["auto", 1.5, "dark", 0],
-    ["auto", 2, "light", 0],
-    ["auto", 3.5, "light", 0],
-    [450, 3.5, "dark", 0],
-    [600, 3.5, "dark", 0],
-  ])
-    assert.equal(serifEmphasisLift({ weight, dpr, theme }), lift);
+  assert.deepEqual(serifWeights(350, { weight: "auto", theme: "dark" }), {
+    body: { weight: 350, cjk: 450 },
+    strong: { weight: 750, cjk: 900 },
+    heading: { weight: 725, cjk: 875 },
+  });
+  assert.deepEqual(serifWeights(450, { weight: 450, theme: "dark" }), {
+    body: { weight: 450, cjk: 550 },
+    strong: { weight: 600, cjk: 775 },
+    heading: { weight: 575, cjk: 750 },
+  });
+  assert.deepEqual(
+    serifWeights(400, { weight: "auto", theme: "light", autoRule: "v064" }),
+    {
+      body: { weight: 400, cjk: 500 },
+      strong: { weight: 550, cjk: 725 },
+      heading: { weight: 525, cjk: 700 },
+    },
+  );
 });
 
 test("serif body, strong and heading weights by page and scale", () => {
-  const latin = (weight, dpr, theme) => {
+  const weights = (weight, dpr, theme) => {
     const body = readingWeight({ weight, dpr, theme, typeface: "serif" });
-    const w = serifWeights(body, serifEmphasisLift({ weight, dpr, theme }));
-    return [w.body.weight, w.strong.weight, w.heading.weight];
+    const w = serifWeights(body, { weight, theme });
+    return {
+      latin: [w.body.weight, w.strong.weight, w.heading.weight],
+      cjk: [w.body.cjk, w.strong.cjk, w.heading.cjk],
+    };
   };
-  for (const [weight, dpr, theme, expected] of [
-    ["auto", 2, "light", [450, 600, 575]],
-    ["auto", 3.5, "light", [450, 600, 575]],
-    ["auto", 2, "dark", [450, 700, 675]],
-    ["auto", 3.5, "dark", [450, 700, 675]],
-    ["auto", 1, "light", [550, 700, 675]],
-    ["auto", 1.5, "light", [500, 650, 625]],
-    ["auto", 1, "dark", [350, 500, 475]],
-    ["auto", 1.5, "dark", [350, 500, 475]],
-    [450, 2, "dark", [450, 600, 575]],
-    [300, 3.5, "light", [300, 450, 425]],
-  ])
-    assert.deepEqual(latin(weight, dpr, theme), expected);
+  for (const [weight, dpr, theme, expectedLatin, expectedCjk] of [
+    ["auto", 1, "light", [400, 750, 725], [500, 900, 875]],
+    ["auto", 1.5, "light", [400, 750, 725], [500, 900, 875]],
+    ["auto", 1.75, "light", [400, 750, 725], [500, 900, 875]],
+    ["auto", 2, "light", [400, 750, 725], [500, 900, 875]],
+    ["auto", 3.5, "light", [400, 750, 725], [500, 900, 875]],
+    ["auto", 1, "dark", [350, 750, 725], [450, 900, 875]],
+    ["auto", 1.5, "dark", [350, 750, 725], [450, 900, 875]],
+    ["auto", 1.75, "dark", [350, 750, 725], [450, 900, 875]],
+    ["auto", 2, "dark", [350, 750, 725], [450, 900, 875]],
+    ["auto", 3.5, "dark", [350, 750, 725], [450, 900, 875]],
+    [450, 2, "dark", [450, 600, 575], [550, 775, 750]],
+    [300, 3.5, "light", [300, 450, 425], [400, 625, 600]],
+  ]) {
+    const got = weights(weight, dpr, theme);
+    assert.deepEqual(got.latin, expectedLatin);
+    assert.deepEqual(got.cjk, expectedCjk);
+  }
 });

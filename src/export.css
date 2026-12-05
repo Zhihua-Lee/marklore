@@ -45,8 +45,11 @@
   --exp-cell-pad: 0.5em 0.7em;
   --exp-details-m: calc(1em * var(--gap-scale)) 0;
   --pad-details: 12px 16px;
-  --exp-math-y: calc(1.75em * var(--gap-scale));
-  --pad-math-y: 0.5em;
+  --exp-math-y: calc(1.05em * var(--gap-scale));
+  --exp-math-pair: calc(1.25em * var(--gap-scale));
+  --pad-math-y: 0.125em;
+  --math-inline-scale: 0.96;
+  --math-display-scale: 1.06;
   --fn-sep-display: block;
   --exp-fn-size: 0.85em;
   --exp-fn-lh: inherit;
@@ -247,21 +250,22 @@ summary {
   font-weight: 600;
 }
 .katex {
-  font-size: 1em;
+  font-size: calc(1em * var(--math-inline-scale));
   font-weight: 400;
   letter-spacing: normal;
 }
 .katex-display > .katex {
-  font-size: 1.1616em;
+  font-size: calc(1em * var(--math-display-scale));
+  line-height: 1;
 }
 .katex .cjk_fallback {
   font-family:
     "Noto Sans SC Variable", "Noto Sans SC", "Microsoft YaHei", "PingFang SC",
     sans-serif;
-  font-size: 1em;
+  font-size: calc(1em / var(--math-inline-scale));
 }
 .katex-display .cjk_fallback {
-  font-size: calc(1em / 1.1616);
+  font-size: calc(1em / var(--math-display-scale));
 }
 .katex-display {
   margin: 0;
@@ -271,6 +275,9 @@ summary {
   break-inside: avoid;
   margin: var(--exp-math-y) 0;
   padding: var(--pad-math-y) 0;
+}
+.math-block + .math-block {
+  margin-top: var(--exp-math-pair);
 }
 .math-error,
 .diagram-error,

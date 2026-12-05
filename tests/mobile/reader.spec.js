@@ -284,9 +284,23 @@ test.describe("Mobile reader UI", () => {
       font: getComputedStyle(document.documentElement)
         .getPropertyValue("--font-note")
         .trim(),
+      typeface: document.documentElement.dataset.typeface,
+      noteWeight: getComputedStyle(document.documentElement)
+        .getPropertyValue("--note-weight")
+        .trim(),
+      strongWeight: getComputedStyle(document.documentElement)
+        .getPropertyValue("--strong-weight")
+        .trim(),
+      headingWeight: getComputedStyle(document.documentElement)
+        .getPropertyValue("--heading-weight")
+        .trim(),
     }));
     expect(fontVars.size).toBe("19px");
     expect(fontVars.font).toContain("Songti SC");
+    expect(fontVars.typeface).toBe("serif");
+    expect(fontVars.noteWeight).toBe("350");
+    expect(fontVars.strongWeight).toBe("750");
+    expect(fontVars.headingWeight).toBe("725");
   });
 
   test("first-run states: unconfigured clientId, signedout, and folder picker -> sync -> home", async ({

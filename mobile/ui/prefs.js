@@ -1,3 +1,5 @@
+import { readingWeight, serifWeights } from "../../src/typography.js";
+
 export const FONT_SIZE_STEPS = [15, 16, 17, 19, 21];
 
 export const DEFAULT_SETTINGS = Object.freeze({
@@ -56,11 +58,30 @@ export function applySettings(settings) {
         : "light"
       : settings.theme;
   root.dataset.theme = resolvedTheme;
+  root.dataset.typeface = settings.typeface;
   root.style.setProperty("--note-size", `${settings.size}px`);
   root.style.setProperty(
     "--font-note",
     FONT_FAMILIES[settings.typeface] || FONT_FAMILIES.sans,
   );
+  if (settings.typeface === "serif") {
+    const body = readingWeight({
+      weight: "auto",
+      theme: resolvedTheme,
+      typeface: "serif",
+    });
+    const weights = serifWeights(body, {
+      weight: "auto",
+      theme: resolvedTheme,
+    });
+    root.style.setProperty("--note-weight", String(weights.body.weight));
+    root.style.setProperty("--strong-weight", String(weights.strong.weight));
+    root.style.setProperty("--heading-weight", String(weights.heading.weight));
+  } else {
+    root.style.setProperty("--note-weight", "400");
+    root.style.setProperty("--strong-weight", "600");
+    root.style.setProperty("--heading-weight", "600");
+  }
   let meta = document.querySelector('meta[name="theme-color"]');
   if (!meta) {
     meta = document.createElement("meta");

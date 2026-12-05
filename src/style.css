@@ -108,10 +108,11 @@
     0.3 * var(--h1-scale) * var(--note-size) * var(--gap-scale)
   );
   --gap-fm-first-mb: calc(0.6em * var(--gap-scale));
-  --gap-math-y: calc(1.75em * var(--gap-scale));
-  --pad-math-y: 0.5em;
-  --gap-li-math-mt: calc(1em * var(--gap-scale));
-  --gap-li-math-mb: calc(1.2em * var(--gap-scale));
+  --gap-math-y: calc(1.05em * var(--gap-scale));
+  --gap-math-pair: calc(1.25em * var(--gap-scale));
+  --pad-math-y: 0.125em;
+  --gap-li-math-mt: var(--gap-math-y);
+  --gap-li-math-mb: var(--gap-math-y);
   --fn-sep-display: block;
   --fn-mt: 0px;
   --fn-pt: 0px;
@@ -867,7 +868,8 @@ main[data-empty="true"] > #panes {
   --gap-fm-title-only-wrap-mb: var(--gap-block);
   --gap-fm-first-mb: var(--gap-inner);
   --gap-math-y: var(--gap-block);
-  --pad-math-y: 0.08em;
+  --gap-math-pair: var(--gap-block);
+  --pad-math-y: 0.125em;
   --gap-li-math-mt: var(--gap-block);
   --gap-li-math-mb: var(--gap-block);
   --fn-sep-display: none;
@@ -977,6 +979,18 @@ main[data-empty="true"] > #panes {
 .prose ol {
   margin: var(--gap-list-mt) 0 var(--gap-list-mb);
   padding-left: 1.6em;
+}
+.prose
+  :is(ul, ol):where(
+    :has(> li:first-child > .math-block:nth-child(1 of :not(.anchor-only)))
+  ) {
+  margin-top: max(var(--gap-list-mt), var(--gap-math-y));
+}
+.prose
+  :is(ul, ol):where(
+    :has(> li:last-child > .math-block:nth-last-child(1 of :not(.anchor-only)))
+  ) {
+  margin-bottom: max(var(--gap-list-mb), var(--gap-math-y));
 }
 .prose li {
   margin-block: var(--gap-li-y);
@@ -1547,7 +1561,11 @@ main[data-empty="true"] > #panes {
   }
 }
 .prose .katex {
-  font-size: 1.21em;
+  font-size: 1.05em;
+}
+.prose .katex-display > .katex {
+  font-size: 1.12em;
+  line-height: 1;
 }
 .prose .math-block {
   overflow-x: auto;
@@ -1555,11 +1573,17 @@ main[data-empty="true"] > #panes {
   margin: var(--gap-math-y) 0;
   padding: var(--pad-math-y) 0;
 }
+.prose .math-block + .math-block {
+  margin-top: var(--gap-math-pair);
+}
 .prose .math-block .katex-display {
   margin: 0;
 }
 .prose li > .math-block {
   margin: var(--gap-li-math-mt) 0 var(--gap-li-math-mb);
+}
+.prose li > .math-block + .math-block {
+  margin-top: var(--gap-math-pair);
 }
 .prose .math-error {
   display: inline-block;

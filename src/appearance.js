@@ -5,7 +5,6 @@ import {
   bodyFontWeight,
   emphasisWeight,
   serifWeights,
-  serifEmphasisLift,
 } from "./typography.js";
 import { applySerifFaces } from "./reading-fonts.js";
 import { desktopSettingsMarkup } from "./desktop-settings.js";
@@ -147,6 +146,7 @@ export function applyAppearance(settings, typoLab = null) {
     : { autoRule: "new", oldChineseFont: false, yahei: false };
   const effectiveTypeface = lab.yahei ? "yahei" : settings.typeface;
   root.dataset.typeface = effectiveTypeface;
+  root.dataset.weight = String(settings.weight ?? "auto");
   root.style.setProperty(
     "--typeface-scale",
     effectiveTypeface === "serif" ? "1" : "1.125",
@@ -173,14 +173,11 @@ export function applyAppearance(settings, typoLab = null) {
   const weight = staticCjk ? bodyFontWeight(targetWeight) : targetWeight;
   const serif =
     effectiveTypeface === "serif"
-      ? serifWeights(
-          weight,
-          serifEmphasisLift({
-            weight: settings.weight,
-            dpr: typeof devicePixelRatio === "number" ? devicePixelRatio : 1,
-            theme: settings.theme,
-          }),
-        )
+      ? serifWeights(weight, {
+          weight: settings.weight,
+          theme: settings.theme,
+          autoRule: lab.autoRule,
+        })
       : null;
   const boldWeight = serif
     ? serif.strong.weight

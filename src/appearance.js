@@ -642,7 +642,7 @@ export function wireAppearance(
     });
   $("#reset-typography").onclick = () =>
     change({
-      typeface: "serif",
+      typeface: "yahei",
       readingCjk: "",
       readingLatin: "",
       zoom: 100,

@@ -133,7 +133,7 @@ export const CODE_PACKS = Object.freeze({
 // reading replaces the preset (it carries its own Latin); a Latin family
 // goes in front of whatever the reading font is, keeping its Chinese.
 export function fontStacks(settings) {
-  const typeface = NOTE_STACKS[settings.typeface] ? settings.typeface : "serif";
+  const typeface = NOTE_STACKS[settings.typeface] ? settings.typeface : "yahei";
   let note = NOTE_STACKS[typeface];
   if (typeface === "system" && settings.readingCjk)
     note = `${quoted(settings.readingCjk)}, ${note}`;

@@ -87,7 +87,7 @@ export function fluidFactor(viewportWidth = 1366) {
 export const typefaceBase = (typeface) => (typeface === "serif" ? 16 : 18);
 
 export function noteSize({
-  typeface = "serif",
+  typeface = "yahei",
   zoom = 100,
   viewportWidth = 1366,
 } = {}) {

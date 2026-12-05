@@ -126,7 +126,7 @@ test("readingStyle modes (standard, relaxed, compact) match spec rhythm, Read ==
   page,
 }) => {
   await page.setViewportSize({ width: 1366, height: 900 });
-  await boot(page, FIXTURE, { richEdit: true });
+  await boot(page, FIXTURE, { richEdit: true, typeface: "serif" });
   await waitForRendered(page, "#content");
 
   const measureReadRhythm = () =>
@@ -467,7 +467,7 @@ test("fluid note size and columnWidth options (window, measure, fixed, wide) mat
   page,
 }) => {
   await page.setViewportSize({ width: 1366, height: 900 });
-  await boot(page, FIXTURE, { richEdit: true });
+  await boot(page, FIXTURE, { richEdit: true, typeface: "serif" });
 
   const measureRead = () =>
     page.locator("#content").evaluate((el) => {
@@ -702,7 +702,7 @@ test("variable reading weights 300-550 and the typo lab gate", async ({
       deviceScaleFactor: dpr,
     });
     const page = await ctx.newPage();
-    await boot(page, FIXTURE);
+    await boot(page, FIXTURE, { typeface: "serif" });
     await page.evaluate(() => document.fonts.ready);
 
     // 600 replaced by 300..550 options; normal build omits #typo-lab DOM and CSS.
@@ -816,7 +816,7 @@ test("variable reading weights 300-550 and the typo lab gate", async ({
     deviceScaleFactor: 1.5,
   });
   const hiPage = await ctxHi.newPage();
-  await boot(hiPage, FIXTURE);
+  await boot(hiPage, FIXTURE, { typeface: "serif" });
   const hiState = await inspect(hiPage);
   expect(hiState.varWeight).toBe(400);
   expect(hiState.varWght).toBe(400);
@@ -836,7 +836,11 @@ test("build-gated typography comparison lab toggles Read and Edit live when enab
     yahei: false,
   };
   await page.setViewportSize({ width: 1366, height: 900 });
-  await boot(page, FIXTURE, { richEdit: true, typoLab: allOld });
+  await boot(page, FIXTURE, {
+    richEdit: true,
+    typeface: "serif",
+    typoLab: allOld,
+  });
   await page.evaluate(() => document.fonts.ready);
 
   if (process.env.VITE_TYPO_LAB !== "1") {

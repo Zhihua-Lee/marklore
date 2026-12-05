@@ -9,10 +9,10 @@ const longText = Array.from(
     `## Section ${i}\n\nParagraph ${i}. 中文与 English retain the same position when reading width changes. ${"The current paragraph should remain in view while its lines reflow to the available width. ".repeat(4)}\n\n`,
 ).join("");
 
-async function boot(page, text = typographyText, folder = false) {
+async function boot(page, text = typographyText, folder = false, settings) {
   await installFolio(page);
   await page.addInitScript(
-    ({ text, folder }) => {
+    ({ text, folder, settings }) => {
       const file = {
         id: "minimal-note",
         name: "Layout.md",
@@ -29,9 +29,9 @@ async function boot(page, text = typographyText, folder = false) {
           incoming: [file],
           restored: [],
           roots: [],
-          settings: JSON.parse(
-            localStorage.getItem("minimal-session") || "null",
-          )?.settings,
+          settings:
+            JSON.parse(localStorage.getItem("minimal-session") || "null")
+              ?.settings ?? settings,
         }),
         session: async (value) => {
           window.mock.session = value;
@@ -56,7 +56,7 @@ async function boot(page, text = typographyText, folder = false) {
         link: async () => null,
       });
     },
-    { text, folder },
+    { text, folder, settings },
   );
   await page.goto("/");
   await expect(
@@ -127,7 +127,7 @@ test("current folder follows the note, navigation typography persists and reopen
   expect(values.tab).toBe("10px");
   expect(values.em).toBe("italic");
   for (let i = 0; i < values.headings.length; i++) {
-    expect(values.headings[i].weight).toBe("725");
+    expect(values.headings[i].weight).toBe("600");
     expect(values.headings[i].alignment).toBeLessThan(1);
     if (i)
       expect(values.headings[i].size).toBeLessThan(values.headings[i - 1].size);
@@ -696,7 +696,7 @@ test("reset default typography restores defaults while preserving zoom-changed o
   await openAppearance(page, "settings-reading");
   await expect(page.locator("#typeface")).toHaveValue("classic");
   await page.locator("#reset-typography").click();
-  await expect(page.locator("#typeface")).toHaveValue("serif");
+  await expect(page.locator("#typeface")).toHaveValue("yahei");
   await expect(page.locator("#text-weight")).toHaveValue("auto");
   await expect(page.locator("#reading-style")).toHaveValue("standard");
   await expect(page.locator("#column-width")).toHaveValue("fixed");
@@ -716,9 +716,9 @@ test("reset default typography restores defaults while preserving zoom-changed o
   );
   await expect(page.locator("#content p").first()).toHaveCSS(
     "font-size",
-    "16px",
+    "18px",
   );
-  await expect(page.locator("#content strong")).toHaveCSS("font-weight", "750");
+  await expect(page.locator("#content strong")).toHaveCSS("font-weight", "600");
   await expect(page.locator("#content .formula > .katex")).toHaveCSS(
     "font-weight",
     "400",
@@ -730,7 +730,7 @@ test("reset default typography restores defaults while preserving zoom-changed o
   await expect
     .poll(() => page.evaluate(() => window.mock.session?.settings))
     .toMatchObject({
-      typeface: "serif",
+      typeface: "yahei",
       zoom: 100,
       weight: "auto",
       readingStyle: "standard",
@@ -936,10 +936,10 @@ test("settings keep zoom while the adjacent theme button is directly accessible"
     .toBe("dark");
 });
 
-test("default typography uses Source Serif with Noto Serif SC, JetBrains and the original inline math scale", async ({
+test("serif typography uses Source Serif with Noto Serif SC, JetBrains and the original inline math scale", async ({
   page,
 }, testInfo) => {
-  await boot(page);
+  await boot(page, typographyText, false, { typeface: "serif" });
   const css = await page.evaluate(() => {
     const style = (query) => {
       const value = getComputedStyle(document.querySelector(query));

@@ -13,8 +13,12 @@ test("defaults are fresh objects so tab groups are never shared", () => {
 
 test("empty or missing settings normalize to the defaults", () => {
   const expected = { ...defaultSettings(), typographyVersion: 1 };
+  assert.equal(defaultSettings().typeface, "yahei");
   assert.deepEqual(normalizeSettings(), expected);
   assert.deepEqual(normalizeSettings({}), expected);
+  assert.equal(normalizeSettings().typeface, "yahei");
+  assert.equal(normalizeSettings({ typeface: "serif" }).typeface, "serif");
+  assert.equal(normalizeSettings({ typeface: "system" }).typeface, "yahei");
 });
 
 test("normalizing returns a new object and keeps the input untouched", () => {
@@ -56,7 +60,7 @@ test("enumerated settings reject unknown values", () => {
     language: "fr",
     tabGroups: "none",
   });
-  assert.equal(result.typeface, "serif");
+  assert.equal(result.typeface, "yahei");
   assert.equal(result.tableStyle, "soft");
   assert.equal(result.tableWidth, "auto");
   assert.equal(result.navigationScope, "all");

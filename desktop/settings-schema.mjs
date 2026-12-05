@@ -33,7 +33,7 @@ export function defaultSettings() {
     weight: "auto",
     navigationSize: 12,
     tabSize: 11,
-    typeface: "serif",
+    typeface: "yahei",
     // A system family chosen for reading: a Chinese one with typeface
     // "system" (readingCjk), a Latin one in front of any reading font
     // (readingLatin). The interface and code fonts: Marklore's own or a
@@ -129,11 +129,11 @@ export function normalizeSettings(saved = {}) {
     "system",
   ].includes(settings.typeface)
     ? settings.typeface
-    : "serif";
+    : "yahei";
   settings.readingCjk = familyName(settings.readingCjk);
   settings.readingLatin = familyName(settings.readingLatin);
   if (settings.typeface === "system" && !settings.readingCjk)
-    settings.typeface = "serif";
+    settings.typeface = "yahei";
   settings.uiFamily = familyName(settings.uiFamily);
   settings.uiFont =
     settings.uiFont === "system" && settings.uiFamily ? "system" : "default";

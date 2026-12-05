@@ -53,7 +53,7 @@ export function defaultSettings() {
     navigationScope: "all",
     showHistoryButtons: false,
     showBreadcrumb: true,
-    smoothScroll: "off",
+    smoothScroll: "all",
     // Link previews on hover: "hover" (restrained), "ctrl" or "off".
     linkPreview: "hover",
     // Folder index pages: each page's first sentence under its title
@@ -179,7 +179,7 @@ export function normalizeSettings(saved = {}) {
     ? settings.outlineAnchors
     : "referenced";
   // Unreleased 0.1.35 builds stored touchpadScroll: "smooth".
-  // The app merges stored values over defaults, so "off" here may be a default.
+  // The app merges stored values over defaults; "all" there already covers it.
   if (
     settings.touchpadScroll === "smooth" &&
     !["touchpad", "all"].includes(settings.smoothScroll)
@@ -191,7 +191,7 @@ export function normalizeSettings(saved = {}) {
     : "auto";
   settings.smoothScroll = ["touchpad", "all"].includes(settings.smoothScroll)
     ? settings.smoothScroll
-    : "off";
+    : "all";
   settings.tableStyle = ["soft", "plain", "grid"].includes(settings.tableStyle)
     ? settings.tableStyle
     : "soft";

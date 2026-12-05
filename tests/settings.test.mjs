@@ -95,7 +95,7 @@ test("enumerated settings reject unknown values", () => {
   assert.equal(normalizeSettings({ columnWidth: "bad" }).columnWidth, "fixed");
   assert.equal(result.wide, false);
   assert.equal(result.showHistoryButtons, false);
-  assert.equal(result.smoothScroll, "off");
+  assert.equal(result.smoothScroll, "all");
   assert.equal(result.linkPreview, "hover");
   assert.equal(result.language, "auto");
   assert.deepEqual(result.tabGroups, []);
@@ -154,15 +154,16 @@ test("legacy balanced typeface migrates once to the serif pairing", () => {
   assert.equal(normalizeSettings({ typeface: "classic" }).typeface, "classic");
 });
 
-test("the unreleased touchpad smoothing choice carries over", () => {
+test("the unreleased touchpad smoothing choice keeps scrolling smooth", () => {
   const result = normalizeSettings({ touchpadScroll: "smooth" });
-  assert.equal(result.smoothScroll, "touchpad");
-  // As app.js boots: stored values merged over the current defaults.
+  assert.equal(result.smoothScroll, "all");
+  // As app.js boots: stored values merged over the current defaults, which
+  // smooth every scroll already (touchpad included).
   const merged = normalizeSettings({
     ...normalizeSettings(),
     touchpadScroll: "smooth",
   });
-  assert.equal(merged.smoothScroll, "touchpad");
+  assert.equal(merged.smoothScroll, "all");
   assert.equal("touchpadScroll" in result, false);
 });
 

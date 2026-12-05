@@ -34,6 +34,16 @@ export function defaultSettings() {
     navigationSize: 12,
     tabSize: 11,
     typeface: "serif",
+    // A system family chosen for reading: a Chinese one with typeface
+    // "system" (readingCjk), a Latin one in front of any reading font
+    // (readingLatin). The interface and code fonts: Marklore's own or a
+    // system family (Settings → Reading).
+    readingCjk: "",
+    readingLatin: "",
+    uiFont: "default",
+    uiFamily: "",
+    codeFont: "jetbrains",
+    codeFamily: "",
     readingStyle: "standard",
     columnWidth: "fixed",
     wide: false,
@@ -90,6 +100,11 @@ export const LEGACY_SETTINGS = Object.freeze(["touchpadScroll", "aiTarget"]);
 
 const clamp = (value, min, max, fallback) =>
   Math.max(min, Math.min(max, Number(value) || fallback));
+// A font family name as a CSS stack can hold it quoted, or "".
+const familyName = (value) =>
+  typeof value === "string" && /^[^"'\\;{}<>()\r\n]{1,100}$/.test(value.trim())
+    ? value.trim()
+    : "";
 
 // Stored settings come from older versions or hand edits; coerce every field.
 export function normalizeSettings(saved = {}) {
@@ -105,13 +120,30 @@ export function normalizeSettings(saved = {}) {
   settings.previewZoom = clamp(settings.previewZoom, 50, 200, 100);
   settings.typeface = [
     "serif",
+    "serif-literata",
+    "kai",
     "balanced",
     "yahei",
     "classic",
     "book",
+    "system",
   ].includes(settings.typeface)
     ? settings.typeface
     : "serif";
+  settings.readingCjk = familyName(settings.readingCjk);
+  settings.readingLatin = familyName(settings.readingLatin);
+  if (settings.typeface === "system" && !settings.readingCjk)
+    settings.typeface = "serif";
+  settings.uiFamily = familyName(settings.uiFamily);
+  settings.uiFont =
+    settings.uiFont === "system" && settings.uiFamily ? "system" : "default";
+  settings.codeFamily = familyName(settings.codeFamily);
+  settings.codeFont =
+    settings.codeFont === "maple"
+      ? "maple"
+      : settings.codeFont === "system" && settings.codeFamily
+        ? "system"
+        : "jetbrains";
   settings.readingStyle = ["relaxed", "standard", "compact"].includes(
     settings.readingStyle,
   )
@@ -217,6 +249,7 @@ export const FLAGS = Object.freeze({
     FOLIO_TEST_TRAY: "an automated run that still makes the tray icon",
     FOLIO_NO_RELAUNCH: "no relaunch after a portable-mode change (tests)",
     FOLIO_UPDATE_FEED: "update releases read from a local test feed",
+    FOLIO_FONTS_FEED: "reading fonts downloaded from a local test feed",
     FOLIO_CLAUDE: "the Claude Code program a background run starts (tests)",
     MARKLORE_INDEX: '"js" forces the JavaScript library index',
     MARKLORE_RUN: "the background run an MCP server serves (set by the app)",

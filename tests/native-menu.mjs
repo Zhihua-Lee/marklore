@@ -94,11 +94,11 @@ try {
         ),
         "Source Serif 4 must load from the bundled font",
       );
+      // Noto Serif SC is downloaded on request (tests/native-fonts.mjs);
+      // a fresh profile reads Chinese in a system face meanwhile.
       assert.ok(
-        fontEvidence[typeface].cjk.some((font) =>
-          /Noto Serif SC/.test(font.familyName),
-        ),
-        "Noto Serif SC must load from the bundled font",
+        fontEvidence[typeface].cjk.every((font) => !font.isCustomFont),
+        "Chinese text uses a system face before any download",
       );
     }
   }

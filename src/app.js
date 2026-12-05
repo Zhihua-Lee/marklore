@@ -125,7 +125,7 @@ import { skipOffscreenBlocks } from "./offscreen-blocks.js";
 import { releaseWhenQuiet } from "./memory-release.js";
 import { measureAllLines } from "./editor-heights.js";
 import folioLogo from "./folio.svg?raw";
-import "@fontsource-variable/noto-sans-sc";
+import { startFonts, onFontState } from "./user-fonts.js";
 import "@fontsource-variable/jetbrains-mono";
 import "@fontsource-variable/jetbrains-mono/wght-italic.css";
 import "@fontsource-variable/inter";
@@ -3121,6 +3121,12 @@ function changeSettings(patch) {
     [
       "zoom",
       "typeface",
+      "readingCjk",
+      "readingLatin",
+      "uiFont",
+      "uiFamily",
+      "codeFont",
+      "codeFamily",
       "readingStyle",
       "columnWidth",
       "weight",
@@ -3352,6 +3358,20 @@ wireAppearance(changeSettings, {
   api,
   report: toast,
 });
+// Downloaded reading faces (src/user-fonts.js): a face that arrives or is
+// removed changes the stacks' weights and the serif faces.
+{
+  let readyFiles = "";
+  onFontState((state) => {
+    const ready = Object.keys(state.files || {})
+      .filter((id) => state.files[id].state === "ready")
+      .join();
+    if (ready === readyFiles) return;
+    readyFiles = ready;
+    applyAppearance(settings, typoLab);
+  });
+  startFonts();
+}
 paintAiSettings = wireAiSettings({
   api,
   getRoots: () => roots,

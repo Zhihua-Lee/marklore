@@ -260,7 +260,7 @@ summary {
 }
 .katex .cjk_fallback {
   font-family:
-    "Noto Sans SC Variable", "Noto Sans SC", "Microsoft YaHei", "PingFang SC",
+    "Marklore Sans SC", "Noto Sans SC", "Microsoft YaHei", "PingFang SC",
     sans-serif;
   font-size: calc(1em / var(--math-inline-scale));
 }

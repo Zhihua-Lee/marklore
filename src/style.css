@@ -132,13 +132,13 @@
   --gap-rich-sec-nested-mt: var(--gap-sec-nested-mt);
   --rich-head-offset: 1;
   --font-ui:
-    "Inter Variable", "Noto Sans SC Variable", "Noto Sans SC", "Segoe UI",
+    "Inter Variable", "Marklore Sans SC", "Noto Sans SC", "Segoe UI",
     "Microsoft YaHei", "PingFang SC", sans-serif;
   --font-code:
-    "JetBrains Mono Variable", "Noto Sans SC Variable", "Noto Sans SC",
+    "JetBrains Mono Variable", "Marklore Sans SC", "Noto Sans SC",
     "Microsoft YaHei", "PingFang SC", monospace;
   --font-note:
-    "Noto Sans SC Variable", "Noto Sans SC", "Microsoft YaHei", "PingFang SC",
+    "Marklore Sans SC", "Noto Sans SC", "Microsoft YaHei", "PingFang SC",
     sans-serif;
   --note-weight: 400;
   --strong-weight: 600;

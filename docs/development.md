@@ -108,7 +108,7 @@ pnpm dev
 
 - 用户设置（`DURABLE_SETTINGS`）：数据目录 `session.json` 的 `settings`，由页面随会话写入，读回时经 `normalizeSettings`：缺的取默认值，取值不认识的改回默认，数值限定范围，旧版本的值迁移（`typeface: "balanced"` 和原先的默认 `literata` 改为 `serif`，`touchpadScroll` 并入 `smoothScroll`，删去 `aiTarget`）。不认识的键原样保留；`sidebar`、`split`、`outline` 目前不做校验。主进程从中读取 `theme`、`language`、`searchExclude` 和 `aiLibraries`。
 - 桌面偏好（`DESKTOP_PREFERENCES`）：个人资料目录的 `desktop-settings.json`，由主进程（`desktop/integration.mjs`）读写：`closeToTray`、`otherFormats`、`checkUpdates`，只有存为 `true` 时才算开启。开机启动由 Windows 记录，不在这里。
-- 测试与实验开关（`FLAGS`）：环境变量 `FOLIO_DATA_DIR`、`FOLIO_PROFILE_DIR`、`FOLIO_LANG`、`FOLIO_TEST_INACTIVE`、`FOLIO_TEST_TRAY`、`FOLIO_NO_RELAUNCH`、`FOLIO_UPDATE_FEED`、`FOLIO_CLAUDE`、`MARKLORE_INDEX`、`MARKLORE_RUN`，以及页面上的 `window.__folioIncremental`，都不保存。页面 `localStorage` 中的 `folio-language` 只是 `language` 的副本，供页面在读到会话之前使用。
+- 测试与实验开关（`FLAGS`）：环境变量 `FOLIO_DATA_DIR`、`FOLIO_PROFILE_DIR`、`FOLIO_LANG`、`FOLIO_TEST_INACTIVE`、`FOLIO_TEST_TRAY`、`FOLIO_NO_RELAUNCH`、`FOLIO_UPDATE_FEED`、`FOLIO_FONTS_FEED`、`FOLIO_CLAUDE`、`MARKLORE_INDEX`、`MARKLORE_RUN`，以及页面上的 `window.__folioIncremental`，都不保存。页面 `localStorage` 中的 `folio-language` 只是 `language` 的副本，供页面在读到会话之前使用。
 
 两类保存的格式和规范化规则也写在 `tests/vectors/settings` 中。
 
@@ -168,6 +168,10 @@ CI 的 `mac` 任务在 `macos-latest` 上运行 `pnpm exec electron-builder --ma
 SHA256SUMS 与下载走同一条连接，能冒充 GitHub 的人可以一并替换，所以更新的安全取决于 TLS。Chrome 用 CRLSet 推送屏蔽出事的证书机构，Electron 收不到这些推送；更新会话因此自己拒绝经过这些机构的证书链（`distrusted`，用 `setCertificateVerifyProc`，其余照 Chromium 的验证结果）。目前是 eMudhra（2026-10，中间证书私钥可被猜出）。以后再有证书机构出事，把它加进 `distrusted` 并发布新版本。
 
 校验通过后写入一个 PowerShell 辅助脚本并退出：脚本等旧进程结束，安装版运行 `Setup /S /currentuser --updated /D=<原目录>`，压缩包版用 `robocopy /E` 覆盖程序目录（不删除文件，便携 `data` 保留）；应用文件同样用 `robocopy` 覆盖，安装版随后把“应用和功能”中的版本改为新版本。然后重新启动 Marklore。加载中的原生索引二进制在 Windows 上被锁定，但只有主进程加载它（MCP 服务器不加载），辅助脚本等这个程序的进程结束后才复制，与 `app.asar` 相同，所以无需改名。更新包不带二进制时，原有的二进制保留；API 版本不符的二进制不会被加载，程序改用 JavaScript 实现。下次启动时读取 `pending.json` 报告结果并删除下载；下载里有 `app.asar`，Electron 的 `fs` 会把它当作归档读，所以删除用 `original-fs`。`FOLIO_UPDATE_FEED` 可把查询指向本地测试服务；`tests/native-update.mjs` 用它端到端测试：压缩包版先用完整包、再用应用文件更新，安装版（`tools/installer-check.ps1 -Newer`）先用新安装包、再用应用文件更新。包内有原生索引时，压缩包版先去掉它（如同之前的版本），检查完整包带来它、应用文件在它被加载过的程序退出后替换它，更新后的程序仍使用原生索引。
+
+### 按需下载的字体
+
+思源黑体、思源宋体、霞鹜文楷、Literata 和 Maple Mono CN 不随程序打包（`@fontsource-variable/noto-sans-sc`、`noto-serif-sc` 仍在依赖里，但不再进入构建）。它们是 GitHub 发布 `fonts-v1` 的资产，旁边是清单 `fonts.json`（文件名、大小、SHA-256、许可证、上游地址、版本）和 `SHA256SUMS`；`desktop/font-catalog.mjs` 记录同一组文件和哈希。用户选中某个字体或点“下载”时，主进程（`desktop/fonts.mjs`）经独立会话 `marklore-fonts` 先取清单，清单里的哈希必须与程序内记录一致，再逐个下载到数据文件夹 `fonts\` 里的 `.part` 临时文件，校验 SHA-256 与大小后改名；不符即删除并报告。中断的下载下次从头开始。`verified.json` 记下校验过的文件大小与时间，启动时不再重新计算哈希。页面经 `folio://app/user-fonts/<文件>` 读取已下载的字体并注册 `@font-face`（`src/user-fonts.js`；思源宋体按浓度逐档固定 `wght`，见 `src/reading-fonts.js`），未下载时字体栈落到系统字体。不经用户选择不会联网。设置里的系统字体列表由 `desktop/system-fonts.mjs` 读取字体目录中各文件的 name、cmap、OS/2、post 表得到，覆盖《通用规范汉字表》一级字 99% 以上才算中文字体。导出时 `desktop/font-subset.mjs` 只保留笔记用到的字形（连同 GSUB 可能替换出的字形和复合字形的部件），其余字形的轮廓与变体数据清空，字形编号不变。`FOLIO_FONTS_FEED` 把下载指向本地测试服务；`tests/native-fonts.mjs` 在设置 `FOLIO_FONTS_RELEASE`（一份发布文件所在的文件夹）时端到端测试下载、进度、校验、切换、取消、错误哈希、删除、导出和离线，未设置时跳过。许可证文本来自 `tools/fonts-v1/`，由 `pnpm notices` 写进第三方声明。
 
 ### 发布与清理本地产物
 

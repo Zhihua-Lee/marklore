@@ -598,8 +598,9 @@ test("text antialiasing row appears only in desktop builds and yahei HTML export
   expect(exported.css).not.toMatch(/noto-sans-sc/i);
   expect(exported.css).toMatch(/font-family:"Microsoft YaHei"/);
 
-  // The serif pairing: HTML export embeds Source Serif and Noto Serif SC subsets
-  // and Chinese inside formulas follows the same face.
+  // The serif pairing: HTML export embeds Source Serif subsets (Noto Serif SC
+  // only once downloaded, tests/native-fonts.mjs) and Chinese inside formulas
+  // follows the same face.
   await appearance(page, "settings-reading");
   await page.locator("#typeface").selectOption("serif");
   await closeAppearance(page);
@@ -616,20 +617,14 @@ test("text antialiasing row appears only in desktop builds and yahei HTML export
     });
     return captured;
   });
-  expect(serifExport.css).toMatch(/noto-serif-sc-[0-9]+-wght-normal/);
+  expect(serifExport.css).not.toMatch(/noto-serif-sc|user-fonts\//);
   expect(serifExport.css).toMatch(/source-serif-4-latin-standard-normal/);
   // Serif Auto light sets body 400 (CJK 500), headings 725 (CJK 875),
   // strong 750 (CJK 900); Latin is scaled to sit with Chinese, math uses
-  // look A scales.
-  expect(serifExport.css).toMatch(
-    /font-weight: 400;\s*font-variation-settings: "wght" 500/,
-  );
-  expect(serifExport.css).toMatch(
-    /font-weight: 725;\s*font-variation-settings: "wght" 875/,
-  );
-  expect(serifExport.css).toMatch(
-    /font-weight: 750;\s*font-variation-settings: "wght" 900/,
-  );
+  // look A scales. (The pinned Chinese faces need the downloaded file.)
+  expect(serifExport.css).toMatch(/body\{[^}]*font-weight:400\}/);
+  expect(serifExport.css).toMatch(/h1,h2,h3,h4,h5,h6\{font-weight:725\}/);
+  expect(serifExport.css).toMatch(/strong,b,th,summary\{font-weight:750\}/);
   expect(serifExport.css).toMatch(/--math-inline-scale:\s*0\.96/);
   expect(serifExport.css).toMatch(/--math-display-scale:\s*1\.06/);
   expect(serifExport.css).toMatch(/--pad-math-y:\s*0\.125em/);

@@ -1,0 +1,211 @@
+{
+  "schema": 1,
+  "tag": "fonts-v1",
+  "repo": "Zhihua-Lee/marklore",
+  "generated": "2026-12-05",
+  "fonts": [
+    {
+      "id": "noto-sans-sc",
+      "name": "Noto Sans SC",
+      "family": "Noto Sans SC",
+      "file": "NotoSansSC-VF.ttf",
+      "size": 17772300,
+      "sha256": "a3041811a78c361b1de50f953c805e0244951c21c5bd412f7232ef0d899af0da",
+      "licence": "SIL Open Font License 1.1 (OFL-1.1)",
+      "licenceFile": "LICENSES/NotoSansSC-OFL.txt",
+      "licenceUrl": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/notosanssc/OFL.txt",
+      "upstream": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/notosanssc/NotoSansSC%5Bwght%5D.ttf",
+      "version": "2.004-H2",
+      "classes": ["hei", "cjk", "sans"],
+      "roles": ["ui", "reading"],
+      "weights": {
+        "min": 100,
+        "max": 900,
+        "default": 100
+      },
+      "italic": false,
+      "variable": true,
+      "axes": [
+        {
+          "tag": "wght",
+          "min": 100,
+          "max": 900,
+          "default": 100
+        }
+      ]
+    },
+    {
+      "id": "noto-serif-sc",
+      "name": "Noto Serif SC",
+      "family": "Noto Serif SC",
+      "file": "NotoSerifSC-VF.ttf",
+      "size": 25125512,
+      "sha256": "050080d9255a86808f2945bffac582b31ef32bc36411ce29563b4961670c66f9",
+      "licence": "SIL Open Font License 1.1 (OFL-1.1)",
+      "licenceFile": "LICENSES/NotoSerifSC-OFL.txt",
+      "licenceUrl": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/notoserifsc/OFL.txt",
+      "upstream": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/notoserifsc/NotoSerifSC%5Bwght%5D.ttf",
+      "version": "2.003-H1",
+      "classes": ["song", "cjk", "serif"],
+      "roles": ["reading"],
+      "weights": {
+        "min": 200,
+        "max": 900,
+        "default": 200
+      },
+      "italic": false,
+      "variable": true,
+      "axes": [
+        {
+          "tag": "wght",
+          "min": 200,
+          "max": 900,
+          "default": 200
+        }
+      ]
+    },
+    {
+      "id": "lxgw-wenkai-screen",
+      "name": "LXGW WenKai Screen",
+      "family": "LXGW WenKai Screen",
+      "file": "LXGWWenKaiScreen-Regular.ttf",
+      "size": 26095590,
+      "sha256": "abd13364163e3cd84372b333f2fdcee9efb848634668f1c0ce5788dcd059ee61",
+      "licence": "SIL Open Font License 1.1 (OFL-1.1)",
+      "licenceFile": "LICENSES/LXGWWenKaiScreen-OFL.txt",
+      "licenceUrl": "https://raw.githubusercontent.com/lxgw/LxgwWenKai-Screen/v1.530/OFL.txt",
+      "upstream": "https://github.com/lxgw/LxgwWenKai-Screen/releases/download/v1.530/LXGWWenKaiScreen.ttf",
+      "version": "1.530",
+      "classes": ["kai", "cjk"],
+      "roles": ["reading"],
+      "weights": {
+        "min": 400,
+        "max": 400,
+        "default": 400
+      },
+      "italic": false,
+      "variable": false,
+      "axes": []
+    },
+    {
+      "id": "literata",
+      "name": "Literata",
+      "family": "Literata",
+      "file": "Literata-VF.ttf",
+      "size": 955132,
+      "sha256": "b41138c9373112f32abb589cc22e8674b06ed4048b0c513be922bdd26f274440",
+      "licence": "SIL Open Font License 1.1 (OFL-1.1)",
+      "licenceFile": "LICENSES/Literata-OFL.txt",
+      "licenceUrl": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/literata/OFL.txt",
+      "upstream": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/literata/Literata%5Bopsz%2Cwght%5D.ttf",
+      "version": "3.103",
+      "classes": ["latin-serif"],
+      "roles": ["reading"],
+      "weights": {
+        "min": 200,
+        "max": 900,
+        "default": 400
+      },
+      "italic": false,
+      "variable": true,
+      "axes": [
+        {
+          "tag": "opsz",
+          "min": 7,
+          "max": 72,
+          "default": 12
+        },
+        {
+          "tag": "wght",
+          "min": 200,
+          "max": 900,
+          "default": 400
+        }
+      ]
+    },
+    {
+      "id": "literata-italic",
+      "name": "Literata Italic",
+      "family": "Literata",
+      "file": "Literata-Italic-VF.ttf",
+      "size": 902728,
+      "sha256": "d483dfaeba9cbf4ce71d32a52ee65df82f7e35b15fff8d1011cdb242d1fcd465",
+      "licence": "SIL Open Font License 1.1 (OFL-1.1)",
+      "licenceFile": "LICENSES/Literata-OFL.txt",
+      "licenceUrl": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/literata/OFL.txt",
+      "upstream": "https://raw.githubusercontent.com/google/fonts/4662aa00aa3cbe69de11428b65ead922c2ab9683/ofl/literata/Literata-Italic%5Bopsz%2Cwght%5D.ttf",
+      "version": "3.103",
+      "classes": ["latin-serif"],
+      "roles": ["reading"],
+      "weights": {
+        "min": 200,
+        "max": 900,
+        "default": 400
+      },
+      "italic": true,
+      "variable": true,
+      "axes": [
+        {
+          "tag": "opsz",
+          "min": 7,
+          "max": 72,
+          "default": 12
+        },
+        {
+          "tag": "wght",
+          "min": 200,
+          "max": 900,
+          "default": 400
+        }
+      ]
+    },
+    {
+      "id": "maple-mono-cn",
+      "name": "Maple Mono CN",
+      "family": "Maple Mono CN",
+      "file": "MapleMonoCN-Regular.ttf",
+      "size": 18594640,
+      "sha256": "e6338c3dca9a3bed3fb81f43c8bb8feca3b6ad54829f5a3229527d030a321dbd",
+      "licence": "SIL Open Font License 1.1 (OFL-1.1)",
+      "licenceFile": "LICENSES/MapleMonoCN-OFL.txt",
+      "licenceUrl": "https://raw.githubusercontent.com/subframe7536/maple-font/v7.9/OFL.txt",
+      "upstream": "https://github.com/subframe7536/maple-font/releases/download/v7.9/MapleMono-CN.zip#MapleMono-CN-Regular.ttf",
+      "version": "7.900",
+      "classes": ["mono", "cjk"],
+      "roles": ["code"],
+      "weights": {
+        "min": 400,
+        "max": 400,
+        "default": 400
+      },
+      "italic": false,
+      "variable": false,
+      "axes": [],
+      "upstreamArchive": "https://github.com/subframe7536/maple-font/releases/download/v7.9/MapleMono-CN.zip"
+    },
+    {
+      "id": "maple-mono-cn-italic",
+      "name": "Maple Mono CN Italic",
+      "family": "Maple Mono CN",
+      "file": "MapleMonoCN-Italic.ttf",
+      "size": 19322512,
+      "sha256": "5dfb139185ce283fae76c678145fbd161bbd6b7dd9d7fd538da26889cbe87022",
+      "licence": "SIL Open Font License 1.1 (OFL-1.1)",
+      "licenceFile": "LICENSES/MapleMonoCN-OFL.txt",
+      "licenceUrl": "https://raw.githubusercontent.com/subframe7536/maple-font/v7.9/OFL.txt",
+      "upstream": "https://github.com/subframe7536/maple-font/releases/download/v7.9/MapleMono-CN.zip#MapleMono-CN-Italic.ttf",
+      "version": "7.900",
+      "classes": ["mono", "cjk"],
+      "roles": ["code"],
+      "weights": {
+        "min": 400,
+        "max": 400,
+        "default": 400
+      },
+      "italic": true,
+      "variable": false,
+      "axes": [],
+      "upstreamArchive": "https://github.com/subframe7536/maple-font/releases/download/v7.9/MapleMono-CN.zip"
+    }
+  ]
+}

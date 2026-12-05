@@ -29,7 +29,20 @@
 }
 :root[data-typeface="serif"] {
   --font-note:
-    "Marklore Serif Latin", "Marklore Serif SC", "Songti SC", SimSun, serif;
+    "Marklore Serif Latin", "Marklore Serif SC", "Noto Serif SC", "Songti SC",
+    SimSun, serif;
+}
+/* The second serif pairing: Literata (downloaded) before Source Serif, which
+   stands in until it is on disk. */
+:root[data-typeface="serif"][data-pairing="literata"] {
+  --font-note:
+    "Marklore Literata", "Marklore Serif Latin", "Marklore Serif SC",
+    "Noto Serif SC", "Songti SC", SimSun, serif;
+}
+:root[data-typeface="kai"] {
+  --font-note:
+    "Marklore WenKai", "LXGW WenKai Screen", KaiTi, STKaiti, "Kaiti SC",
+    "Songti SC", SimSun, serif;
 }
 :root[data-typeface="serif"] .prose {
   font-optical-sizing: auto;
@@ -983,6 +996,53 @@ body.file-drop::after {
 #appearance .excluded-folders button {
   flex: none;
   padding: 2px 10px;
+}
+/* Marklore's downloadable faces: name, size and state, one action each. */
+#appearance .font-packs {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+}
+#appearance .font-packs li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0 6px;
+  font-size: 12px;
+}
+#appearance .font-packs .font-pack-name {
+  flex: 1;
+  min-width: 0;
+}
+#appearance .font-packs .font-pack-state {
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#appearance .font-packs li[data-state="failed"] .font-pack-state {
+  color: var(--danger);
+  white-space: normal;
+}
+#appearance .font-packs button,
+#appearance .font-state button {
+  flex: none;
+  padding: 1px 8px;
+  font-size: 11px;
+}
+#appearance .font-state {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  font-variant-numeric: tabular-nums;
+}
+#appearance .font-state:empty {
+  display: none;
+}
+#appearance .font-state[data-state="failed"] {
+  color: var(--danger);
 }
 /* The default properties: a few lines of YAML under their row. */
 #appearance .property-template {

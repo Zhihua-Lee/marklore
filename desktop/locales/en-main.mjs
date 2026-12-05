@@ -1,5 +1,15 @@
 // English for the main part of the interface (see ../i18n.mjs).
 export default {
+  // Reading fonts downloaded on request (desktop/fonts.mjs)
+  未知字体: "Unknown font",
+  "无法连接字体服务器，正文暂用系统字体":
+    "Cannot reach the font server; system fonts for now",
+  "下载的字体校验不符，已删除":
+    "The downloaded font failed its checksum and was deleted",
+  字体服务器没有提供这个文件: "The font server does not have this file",
+  "下载的字体大小不符，已删除":
+    "The downloaded font has the wrong size and was deleted",
+  "导出字体未下载：{font}": "Font for the export is not downloaded: {font}",
   // Menus, tray, jump list
   最近打开: "Recent",
   "打开 Marklore": "Open Marklore",

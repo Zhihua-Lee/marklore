@@ -7,6 +7,12 @@ import {
   serifWeights,
 } from "./typography.js";
 import { applySerifFaces } from "./reading-fonts.js";
+import { fontStacks, packReady, fontsAvailable } from "./user-fonts.js";
+import {
+  fontRowsMarkup,
+  paintFontSettings,
+  wireFontSettings,
+} from "./font-settings.js";
 import { desktopSettingsMarkup } from "./desktop-settings.js";
 import { aiSettingsMarkup } from "./ai-settings.js";
 const $ = (selector) => document.querySelector(selector);
@@ -52,14 +58,15 @@ export const appearanceMarkup = `
   ${page(
     "settings-reading",
     t("阅读排版"),
-    t("正文字体、字号、浓度、排版风格与栏宽"),
+    t("正文、界面与代码字体，字号、浓度、排版风格与栏宽"),
     `
-    ${row("typeface", t("正文字体"), `<select id="typeface"><option value="serif">${t("Source Serif + 思源宋体（内置）")}</option><option value="balanced">${t("思源黑体（内置）")}</option><option value="yahei">${t("微软雅黑（系统）")}</option><option value="classic">${t("Arial / 微软雅黑")}</option><option value="book">${t("Cambria / 宋体")}</option></select>`)}
+    ${fontRowsMarkup.reading}
     <div class="setting"><span class="setting-text"><span>${t("字号")}</span></span><div class="zoom-control" role="group" aria-label="${t("字号")}"><button id="zoom-out" aria-label="${t("缩小字号")}">${icon("minus")}</button><button id="zoom-reset" title="${t("重置字号")}">100%</button><button id="zoom-in" aria-label="${t("放大字号")}">${icon("plus")}</button></div></div>
     ${row("text-weight", t("正文浓度"), `<select id="text-weight"><option value="auto">${t("自动（按屏幕）")}</option><option value="300">${t("细 300")}</option><option value="350">${t("较细 350")}</option><option value="400">${t("标准 400")}</option><option value="450">${t("适中 450")}</option><option value="500">${t("较浓 500")}</option><option value="550">${t("浓 550")}</option></select>`, '<span id="weight-note"></span>')}
     ${row("reading-style", t("排版风格"), `<select id="reading-style"><option value="relaxed">${t("舒展")}</option><option value="standard">${t("标准（默认）")}</option><option value="compact">${t("紧凑")}</option></select>`, t("只改行高、段距和标题大小；栏宽在下面单独设置"))}
     ${row("column-width", t("正文栏宽"), `<select id="column-width"><option value="window">${t("随窗口")}</option><option value="measure">${t("按字数")}</option><option value="fixed">${t("固定（默认）")}</option></select>`)}
     ${row("cjk-emphasis", t("中文旁的粗体与斜体"), '<input id="cjk-emphasis" type="checkbox" class="switch">', t("**定义：**其中 这样标点收尾、紧接中文的写法也显示为粗体；其他严格遵循 CommonMark 的软件仍显示星号"))}
+    ${fontRowsMarkup.others}
     <div class="setting"><span class="setting-text"><span>${t("默认排版")}</span></span><span class="setting-actions"><button id="reset-typography" type="button">${t("恢复默认排版")}</button></span></div>`,
   )}
   ${page(
@@ -145,12 +152,25 @@ export function applyAppearance(settings, typoLab = null) {
     ? typoLab.apply(settings)
     : { autoRule: "new", oldChineseFont: false, yahei: false };
   const effectiveTypeface = lab.yahei ? "yahei" : settings.typeface;
-  root.dataset.typeface = effectiveTypeface;
+  // The Literata pairing is a serif pairing: the serif rules apply, with its
+  // own stack (layout.css).
+  const serifPairing =
+    effectiveTypeface === "serif" || effectiveTypeface === "serif-literata";
+  root.dataset.typeface = serifPairing ? "serif" : effectiveTypeface;
+  if (effectiveTypeface === "serif-literata") root.dataset.pairing = "literata";
+  else delete root.dataset.pairing;
+  // System families chosen in Settings: the page sets those stacks itself.
+  const stacks = fontStacks({ ...settings, typeface: effectiveTypeface });
+  for (const [property, custom, stack] of [
+    ["--font-note", stacks.customNote, stacks.note],
+    ["--font-ui", stacks.customUi, stacks.ui],
+    ["--font-code", stacks.customCode, stacks.code],
+  ]) {
+    if (custom) root.style.setProperty(property, stack);
+    else root.style.removeProperty(property);
+  }
   root.dataset.weight = String(settings.weight ?? "auto");
-  root.style.setProperty(
-    "--typeface-scale",
-    effectiveTypeface === "serif" ? "1" : "1.125",
-  );
+  root.style.setProperty("--typeface-scale", serifPairing ? "1" : "1.125");
   root.dataset.readingStyle = settings.readingStyle || "standard";
   root.dataset.columnWidth = settings.columnWidth || "fixed";
   root.dataset.tableStyle = settings.tableStyle;
@@ -163,22 +183,24 @@ export function applyAppearance(settings, typoLab = null) {
     dpr: typeof devicePixelRatio === "number" ? devicePixelRatio : 1,
     theme: settings.theme,
     autoRule: lab.autoRule,
-    typeface: effectiveTypeface,
+    typeface: serifPairing ? "serif" : effectiveTypeface,
   });
+  // Faces with one weight, or a variable face not yet downloaded (the
+  // system's static face stands in): weights below 500 stay on 400.
   const staticStack =
-    effectiveTypeface === "yahei" ||
-    effectiveTypeface === "classic" ||
-    effectiveTypeface === "book";
+    ["yahei", "classic", "book", "kai", "system"].includes(effectiveTypeface) ||
+    (effectiveTypeface === "balanced" &&
+      fontsAvailable() &&
+      !packReady("noto-sans-sc"));
   const staticCjk = staticStack || lab.oldChineseFont;
   const weight = staticCjk ? bodyFontWeight(targetWeight) : targetWeight;
-  const serif =
-    effectiveTypeface === "serif"
-      ? serifWeights(weight, {
-          weight: settings.weight,
-          theme: settings.theme,
-          autoRule: lab.autoRule,
-        })
-      : null;
+  const serif = serifPairing
+    ? serifWeights(weight, {
+        weight: settings.weight,
+        theme: settings.theme,
+        autoRule: lab.autoRule,
+      })
+    : null;
   const boldWeight = serif
     ? serif.strong.weight
     : emphasisWeight(staticCjk ? weight : targetWeight);
@@ -194,7 +216,7 @@ export function applyAppearance(settings, typoLab = null) {
   if (serif) applySerifFaces([serif.body, serif.strong, serif.heading]);
   $("#weight-note").textContent = staticCjk
     ? t("系统字体非可变字体，细微浓度不明显")
-    : effectiveTypeface === "serif"
+    : serifPairing
       ? t("宋体笔画较细，中文比所选浓度重 100，与西文一致")
       : "";
   for (const [id, visible, side] of [
@@ -241,7 +263,7 @@ export function applyAppearance(settings, typoLab = null) {
   }
   $("#sidebar-toggle").setAttribute("aria-expanded", String(settings.sidebar));
   $("#outline-toggle").setAttribute("aria-expanded", String(settings.outline));
-  $("#typeface").value = settings.typeface;
+  paintFontSettings(settings);
   $("#reading-style").value = settings.readingStyle || "standard";
   $("#column-width").value = settings.columnWidth || "fixed";
   $("#table-style").value = settings.tableStyle;
@@ -572,7 +594,7 @@ export function wireAppearance(
     applyCurrentPage({ scrollTop: false });
   });
   $("#appearance-close").onclick = () => dialog.close();
-  $("#typeface").onchange = (event) => change({ typeface: event.target.value });
+  wireFontSettings({ change, getSettings, report });
   $("#reading-style").onchange = (event) =>
     change({ readingStyle: event.target.value });
   $("#column-width").onchange = (event) =>
@@ -621,6 +643,8 @@ export function wireAppearance(
   $("#reset-typography").onclick = () =>
     change({
       typeface: "serif",
+      readingCjk: "",
+      readingLatin: "",
       zoom: 100,
       weight: "auto",
       readingStyle: "standard",

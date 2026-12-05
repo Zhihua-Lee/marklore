@@ -22,16 +22,16 @@ const katexWoff2Only = {
   },
 };
 
-// URLs of the serif pairing's font files for src/reading-fonts.js, which
-// builds its @font-face rules at run time: the dev server serves them from
-// node_modules; a build emits them as assets (names keep the fontsource file
-// name, which desktop/export.mjs looks up).
+// URLs of the serif pairing's bundled Latin files for src/reading-fonts.js,
+// which builds its @font-face rules at run time: the dev server serves them
+// from node_modules; a build emits them as assets (names keep the fontsource
+// file name, which desktop/export.mjs looks up). Noto Sans SC and Noto Serif
+// SC are not bundled: they are downloaded on request (desktop/fonts.mjs).
 const SERIF_FONTS = [
   [
     "@fontsource-variable/source-serif-4/files",
     /-standard-(?:normal|italic)\.woff2$/,
   ],
-  ["@fontsource-variable/noto-serif-sc/files", /-wght-normal\.woff2$/],
 ];
 function serifFontUrls() {
   let build = false;

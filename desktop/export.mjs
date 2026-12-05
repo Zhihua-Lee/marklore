@@ -4,6 +4,7 @@ import { randomUUID, createHash } from "node:crypto";
 import { t } from "./i18n.mjs";
 import { realPath } from "./files.mjs";
 import { automatedWindow } from "./automated.mjs";
+import { subsetFont } from "./font-subset.mjs";
 
 const limit = 96 * 1024 * 1024;
 const escape = (value) =>
@@ -47,6 +48,7 @@ export async function buildExportDocument(
   files,
   dist,
   noticesPath = path.join(dist, "../THIRD-PARTY-NOTICES.txt"),
+  fontPath = () => null,
 ) {
   if (
     !payload ||
@@ -55,6 +57,9 @@ export async function buildExportDocument(
     typeof payload.css !== "string" ||
     Buffer.byteLength(payload.html) > 32 * 1024 * 1024 ||
     Buffer.byteLength(payload.css) > 1024 * 1024 ||
+    (payload.fontText != null &&
+      (typeof payload.fontText !== "string" ||
+        payload.fontText.length > 32 * 1024 * 1024)) ||
     !Array.isArray(payload.images) ||
     payload.images.length > 500 ||
     (payload.nav != null &&
@@ -70,9 +75,36 @@ export async function buildExportDocument(
     throw Error(t("不支持的导出样式"));
   const assetNames = await fs.readdir(path.join(dist, "assets"));
   const fontFaces = [...css.matchAll(/@font-face\s*\{[^}]*\}/g)];
+  // Downloaded faces (desktop/fonts.mjs), referenced as user-fonts/<file>:
+  // each embedded once per export as a subset of the note's characters.
+  const subsets = new Map();
+  const codePoints = new Set(
+    [...String(payload.fontText ?? payload.html)].map((c) => c.codePointAt(0)),
+  );
   for (const [face] of fontFaces) {
+    const own = face.match(
+      /url\(\s*["']?(?:\.\/)?user-fonts\/([A-Za-z0-9][A-Za-z0-9._-]*\.(?:ttf|otf))["']?\s*\)/,
+    )?.[1];
+    if (!own) continue;
+    const file = fontPath(own);
+    if (!file) throw Error(t("导出字体未下载：{font}", { font: own }));
+    if (!subsets.has(own)) {
+      const bytes = await fs.readFile(file);
+      const subset = subsetFont(bytes, codePoints) || bytes;
+      subsets.set(own, subset.toString("base64"));
+    }
+    css = css.replace(
+      face,
+      face.replace(
+        /src:[^;}]+/,
+        `src:url(data:font/ttf;base64,${subsets.get(own)}) format("truetype")`,
+      ),
+    );
+  }
+  for (const [face] of fontFaces) {
+    if (/user-fonts\//.test(face)) continue;
     const font = face.match(
-      /url\(\s*(?:["'])?(?:\.\/)?(?:fonts|files)\/((?:KaTeX_[A-Za-z0-9]+-[A-Za-z]+|(?:source-serif-4|jetbrains-mono|noto-sans-sc|noto-serif-sc)-[a-z0-9-]+))\.woff2(?:["'])?\)/,
+      /url\(\s*(?:["'])?(?:\.\/)?(?:fonts|files)\/((?:KaTeX_[A-Za-z0-9]+-[A-Za-z]+|(?:source-serif-4|jetbrains-mono)-[a-z0-9-]+))\.woff2(?:["'])?\)/,
     )?.[1];
     if (!font) throw Error(t("导出字体资源缺失"));
     const bundled = assetNames.find(
@@ -87,7 +119,7 @@ export async function buildExportDocument(
     css = css.replace(face, embedded);
   }
   // No resource URL other than the embedded fonts is allowed in the export CSS.
-  if (/url\((?!["']?data:font\/woff2;base64,)/i.test(css))
+  if (/url\((?!["']?data:font\/(?:woff2|ttf);base64,)/i.test(css))
     throw Error(t("导出样式包含非离线资源"));
   for (const image of payload.images) {
     if (
@@ -153,6 +185,7 @@ export function createExporter({
   files,
   dist,
   noticesPath,
+  fontPath,
 }) {
   let exporting = false;
   return async (payload) => {
@@ -168,6 +201,7 @@ export function createExporter({
         files,
         dist,
         noticesPath,
+        fontPath,
       );
       const extension = payload.format === "pdf" ? "pdf" : "html";
       const name =

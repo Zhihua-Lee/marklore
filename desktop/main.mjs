@@ -50,6 +50,9 @@ import {
   readTextRenderingSync,
   createTextRenderingStore,
 } from "./text-rendering.mjs";
+import { createFonts } from "./fonts.mjs";
+import { FONT_FEED, fontPack } from "./font-catalog.mjs";
+import { scanSystemFonts } from "./system-fonts.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url)),
   dist = path.resolve(here, "../dist");
@@ -119,6 +122,26 @@ const updater = createUpdater({
   onChange: (state) => send("update", { state }),
 });
 let updatesStarted = false;
+// Reading faces downloaded on request into the data folder's fonts\ (tests:
+// under FOLIO_DATA_DIR, from the local feed FOLIO_FONTS_FEED). Their own
+// session, like updates: the default one refuses every web request.
+const fonts = createFonts({
+  dir: path.join(app.getPath("userData"), "fonts"),
+  feed: /^https?:\/\//.test(process.env.FOLIO_FONTS_FEED || "")
+    ? process.env.FOLIO_FONTS_FEED
+    : FONT_FEED,
+  fetch: (url, options) =>
+    session.fromPartition("marklore-fonts").fetch(url, options),
+  onChange: (state) => send("fonts", state),
+  messages: (key) =>
+    ({
+      offline: t("无法连接字体服务器，正文暂用系统字体"),
+      mismatch: t("下载的字体校验不符，已删除"),
+      server: t("字体服务器没有提供这个文件"),
+      size: t("下载的字体大小不符，已删除"),
+      unknown: t("未知字体"),
+    })[key],
+});
 async function startUpdates() {
   const result = await updater.settle().catch(() => null);
   if (result) send("update", { result });
@@ -657,6 +680,11 @@ else {
         .setCertificateVerifyProc((request, done) =>
           done(distrusted(request.validatedCertificate) ? -2 : -3),
         );
+      session
+        .fromPartition("marklore-fonts")
+        .setCertificateVerifyProc((request, done) =>
+          done(distrusted(request.validatedCertificate) ? -2 : -3),
+        );
       // No external HTTP requests from notes, including tracking images. Links open only after confirmation.
       session.defaultSession.webRequest.onBeforeRequest(
         { urls: ["http://*/*", "https://*/*"] },
@@ -666,6 +694,20 @@ else {
         try {
           const url = new URL(request.url);
           if (url.host !== "app") return new Response(null, { status: 403 });
+          // A downloaded reading face, from the data folder's fonts\.
+          const own = /^\/user-fonts\/([A-Za-z0-9][A-Za-z0-9._-]*)$/.exec(
+            url.pathname,
+          )?.[1];
+          if (own) {
+            const file = fonts.path(own);
+            if (!file) return new Response(null, { status: 404 });
+            return new Response(await fs.readFile(file), {
+              headers: {
+                "content-type": "font/ttf",
+                "X-Content-Type-Options": "nosniff",
+              },
+            });
+          }
           const file = path.resolve(
             dist,
             "." +
@@ -1095,7 +1137,33 @@ else {
                 "THIRD-PARTY-NOTICES.txt",
               )
             : path.join(dist, "../THIRD-PARTY-NOTICES.txt"),
+          fontPath: (name) => fonts.path(name),
         }),
+      );
+      // Reading faces downloaded on request (desktop/fonts.mjs) and the
+      // families installed on the system (desktop/system-fonts.mjs), for
+      // Settings' font lists.
+      api("fonts", () => fonts.status());
+      api("fontAction", async (action) => {
+        if (!action || typeof action !== "object" || !fontPack(action.id))
+          throw Error(t("未知字体"));
+        if (action.type === "download") {
+          // Runs on; its progress and result arrive as "fonts" events.
+          fonts.download(action.id).catch(() => {});
+          return fonts.status();
+        }
+        if (action.type === "cancel") return fonts.cancel(action.id);
+        if (action.type === "remove") return fonts.remove(action.id);
+        throw Error(t("未知字体"));
+      });
+      let systemFamilies = null;
+      api(
+        "systemFonts",
+        () =>
+          (systemFamilies ??= scanSystemFonts().catch((error) => {
+            systemFamilies = null;
+            throw error;
+          })),
       );
       api("pickFiles", async () => {
         const result = await dialog.showOpenDialog(win, {

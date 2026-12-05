@@ -14,8 +14,8 @@ import exportCSS from "./export.css?raw";
 import tableCSS from "./tables.css?raw";
 import imageLayoutCSS from "./image-layout.css?raw";
 import katexCSS from "katex/dist/katex.min.css?raw";
-import notoCSS from "@fontsource-variable/noto-sans-sc/wght.css?raw";
-import { serifFaceCss, serifStack } from "./reading-fonts.js";
+import { serifFaceCss, serifCjkUrl } from "./reading-fonts.js";
+import { userFaceCss, downloadedIn, fileReady } from "./user-fonts.js";
 import monoCSS from "@fontsource-variable/jetbrains-mono/index.css?raw";
 import monoItalicCSS from "@fontsource-variable/jetbrains-mono/wght-italic.css?raw";
 
@@ -183,31 +183,36 @@ export async function exportNote(format, { doc, toc = false }) {
       image.removeAttribute("loading");
       image.removeAttribute("decoding");
     }
-    const typeface = document.documentElement.dataset.typeface;
-    const labOldCjk = document.documentElement.dataset.labChineseFont === "old";
-    const useBuiltInCjk =
-      format === "html" &&
-      !labOldCjk &&
-      (typeface === "serif" || typeface === "balanced");
+    const root = document.documentElement;
+    const typeface = root.dataset.typeface;
+    const labOldCjk = root.dataset.labChineseFont === "old";
+    // The stacks the note is shown in (system families chosen in Settings
+    // included); downloaded faces in them are embedded, subset to the note's
+    // characters (desktop/export.mjs), and a face not on disk exports with
+    // the system faces after it.
+    const stack = (name) =>
+      getComputedStyle(root)
+        .getPropertyValue(name)
+        .trim()
+        .replace(/\s*,\s*/g, ",")
+        .replace(/\s+/g, " ");
     const family =
-      typeface === "serif"
-        ? serifStack.replaceAll(", ", ",")
-        : typeface === "yahei"
-          ? '"Microsoft YaHei","Microsoft YaHei UI","PingFang SC",sans-serif'
-          : typeface === "classic"
-            ? 'Arial,"Microsoft YaHei","PingFang SC",sans-serif'
-            : typeface === "book"
-              ? 'Cambria,Georgia,"Songti SC",SimSun,serif'
-              : useBuiltInCjk
-                ? '"Noto Sans SC Variable","Noto Sans SC","Microsoft YaHei","PingFang SC",sans-serif'
-                : '"Noto Sans SC","Microsoft YaHei","PingFang SC",sans-serif';
+      stack("--font-note") || '"Microsoft YaHei","PingFang SC",sans-serif';
+    const customCode = Boolean(root.style.getPropertyValue("--font-code"));
+    const codeFamily = customCode ? stack("--font-code") : "";
+    // Variable faces take plain weights (the serif pairing's Chinese faces are
+    // pinned per weight); static ones snap, with the axis set for any
+    // variable Latin face in the stack.
+    const variable =
+      !labOldCjk &&
+      (typeface === "serif" ||
+        (typeface === "balanced" && fileReady("noto-sans-sc")));
     const rawWeight = Number(
-      document.documentElement.style.getPropertyValue("--note-wght") ||
-        document.documentElement.style.getPropertyValue("--note-weight"),
+      root.style.getPropertyValue("--note-wght") ||
+        root.style.getPropertyValue("--note-weight"),
     );
-    const weightSetting = document.documentElement.dataset.weight;
-    const autoRule =
-      document.documentElement.dataset.labAutoWeight === "old" ? "v064" : "new";
+    const weightSetting = root.dataset.weight;
+    const autoRule = root.dataset.labAutoWeight === "old" ? "v064" : "new";
     const wght =
       typeface === "serif"
         ? readingWeight({
@@ -230,19 +235,24 @@ export async function exportNote(format, { doc, toc = false }) {
     const headingWeight = serif ? serif.heading.weight : boldWeight;
     const navHtml = format === "html" && toc ? headingList(host) || null : null;
     const usedText = host.textContent + (navHtml ? t("目录") : "");
-    // The serif pairing always embeds its Latin faces; its Chinese faces (one per
-    // weight in use) only where built-in Chinese is embedded, as for Noto Sans SC.
-    const notoSubsets =
-      typeface === "serif"
+    // The serif pairing always embeds its bundled Latin faces, and its Chinese
+    // faces (one per weight in use) once the Chinese file is on disk.
+    const own = new Set(
+      labOldCjk ? [] : [...downloadedIn(family), ...downloadedIn(codeFamily)],
+    );
+    const fontFaces =
+      (typeface === "serif"
         ? subsetFontCss(
             serifFaceCss(
-              useBuiltInCjk ? [serif.body, serif.strong, serif.heading] : [],
+              [serif.body, serif.strong, serif.heading],
+              undefined,
+              own.has("noto-serif-sc") ? serifCjkUrl() : null,
             ),
             usedText,
           )
-        : useBuiltInCjk
-          ? subsetFontCss(notoCSS, usedText)
-          : "";
+        : "") +
+      "\n" +
+      userFaceCss(undefined, (id) => own.has(id));
     // Chinese inside formulas follows the body face, as it does in the reader.
     const mathScaleCss =
       typeface === "serif"
@@ -251,7 +261,8 @@ export async function exportNote(format, { doc, toc = false }) {
     const fontWeightCss =
       mathScaleCss +
       `\n.katex .cjk_fallback{font-family:${family}}` +
-      (useBuiltInCjk
+      (codeFamily ? `\ncode,pre{font-family:${codeFamily}}` : "") +
+      (variable
         ? `\nbody{font-family:${family};font-weight:${wght}} strong,b,th,summary{font-weight:${boldWeight}} h1,h2,h3,h4,h5,h6{font-weight:${headingWeight}}`
         : `\nbody{font-family:${family};font-weight:${staticWeight};font-variation-settings:"wght" ${wght}} strong,b,th,summary{font-weight:${boldWeight};font-variation-settings:"wght" ${boldWeight}} h1,h2,h3,h4,h5,h6{font-weight:${headingWeight};font-variation-settings:"wght" ${headingWeight}} pre,.katex{font-variation-settings:normal}`);
     const readingStyle = ["relaxed", "standard", "compact"].includes(
@@ -277,11 +288,12 @@ export async function exportNote(format, { doc, toc = false }) {
       name: doc.name,
       fileId: doc.fileId || null,
       html: host.innerHTML,
+      fontText: usedText,
       nav: navHtml,
       css:
         katexCSS +
         "\n" +
-        notoSubsets +
+        fontFaces +
         monoCSS +
         monoItalicCSS +
         "\n" +

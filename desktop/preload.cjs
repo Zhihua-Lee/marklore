@@ -68,6 +68,9 @@ for (const name of [
   "desktopAction",
   "textRendering",
   "setTextRendering",
+  "fonts",
+  "fontAction",
+  "systemFonts",
   "exportNote",
   "copyText",
   "recentFiles",
@@ -108,6 +111,7 @@ api.on = (name, callback) => {
       "links",
       "names",
       "update",
+      "fonts",
       "proposals",
       "marks",
     ].includes(name)

@@ -655,7 +655,7 @@ test("long inline formulas wrap inside narrow 700px column without horizontal ov
   expect(edit.commaDetached).toBe(false);
 });
 
-test("bundled variable Noto Sans SC renders real variable weights 300-550 and gates the typo lab", async ({
+test("variable reading weights 300-550 and the typo lab gate", async ({
   browser,
 }) => {
   const probeCjkFonts = async (page) => {
@@ -733,11 +733,11 @@ test("bundled variable Noto Sans SC renders real variable weights 300-550 and ga
     expect(autoState.thWeight).toBe("750");
     expect(autoState.summaryWeight).toBe("750");
 
+    // Noto Serif SC is downloaded on request (tests/native-fonts.mjs); with
+    // nothing downloaded Chinese falls through to a system face.
     const autoFonts = await probeCjkFonts(page);
     expect(
-      autoFonts.some(
-        (f) => /Noto Serif SC/i.test(f.familyName) && f.isCustomFont,
-      ),
+      autoFonts.every((f) => !f.isCustomFont),
       JSON.stringify(autoFonts),
     ).toBe(true);
 

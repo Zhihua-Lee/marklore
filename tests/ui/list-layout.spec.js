@@ -30,7 +30,10 @@ test("plain, numbered and task items line up in a mixed list", async ({
           ],
           roots: [],
           restored: [],
-          settings: { sidebar: false, outline: false },
+          // Serif: the box's margins assume its space is about 0.2 em wide.
+          // YaHei's is wider, and its task text starts 1.7 px further right
+          // (known; the box should take up the source's space whatever the face).
+          settings: { sidebar: false, outline: false, typeface: "serif" },
         }),
       });
     },

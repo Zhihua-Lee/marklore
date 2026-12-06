@@ -523,11 +523,23 @@ test("reduced motion, bulk > 8, navigation reveal, and mid-animation input are i
   const openH = await targetSec
     .locator("> .section-body")
     .evaluate((el) => el.getBoundingClientRect().height);
-  await foldBtn.click();
-  await page.waitForTimeout(60);
-  const midH = await targetSec
-    .locator("> .section-body")
-    .evaluate((el) => el.getBoundingClientRect().height);
+  // Click and sample frames inside the page: the first frame whose height
+  // has moved, so a slow runner cannot let the animation pass unseen.
+  const midH = await targetSec.evaluate(
+    (sec, open) =>
+      new Promise((resolve) => {
+        const body = sec.querySelector(":scope > .section-body");
+        sec.querySelector(":scope > h2 > .fold").click();
+        let frames = 0;
+        const step = () => {
+          const h = body.getBoundingClientRect().height;
+          if (h < open - 2 || ++frames > 60) resolve(h);
+          else requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      }),
+    openH,
+  );
   expect(midH).toBeGreaterThan(2);
   expect(midH).toBeLessThan(openH - 2);
   await foldBtn.click();

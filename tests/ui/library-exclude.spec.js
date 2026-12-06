@@ -64,6 +64,7 @@ test("a folder is left out of search by right-click, shown dimmed, restored in S
 
   // A folder inside it says so instead of offering a second exclusion.
   await runs.locator(":scope > summary").click();
+  await expect(runs).not.toHaveAttribute("data-fold-animating");
   const seed = runs.locator('details.folder[data-path="Z:/home/Runs/seed0"]');
   await expect(seed).toHaveClass(/excluded/);
   await seed.locator(":scope > summary").click({ button: "right" });

@@ -1836,6 +1836,8 @@ main[data-empty="true"] > #panes {
 .note-section.collapsed {
   --section-marker: var(--accent);
   --section-guide: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.note-section:is(.collapsed, [data-fold-animating]) {
   min-height: calc(var(--section-node-center) + 24px);
 }
 .note-section.collapsed:not([data-fold-animating]) > .section-rail::before {

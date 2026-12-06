@@ -351,6 +351,7 @@ wireSourceCopy({
   host: $("#content"),
   source: () => activeNote()?.previewText,
   skip: () => !activeNote(),
+  report: toast,
 });
 const findBar = createFindBar({
   panes: $("#panes"),
@@ -2903,7 +2904,17 @@ $("#content").addEventListener("contextmenu", (event) => {
           null,
         ]
       : []),
-    ...(selected ? [[t("复制"), () => document.execCommand("copy")]] : []),
+    ...(selected
+      ? [
+          [
+            t("复制"),
+            () => {
+              if (document.execCommand("copy")) toast(t("已复制"));
+              else toast(t("复制失败"));
+            },
+          ],
+        ]
+      : []),
     [t("复制指向这里的链接"), () => linkHere.copy(event.target), !active.path],
     ...(selected && marks
       ? (() => {

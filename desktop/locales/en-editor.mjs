@@ -64,6 +64,7 @@ export default {
   复制代码: "Copy code",
   已复制: "Copied",
   已复制代码: "Code copied",
+  复制失败: "Copy failed",
   "复制失败：{message}": "Copy failed: {message}",
 
   // Colors (text-colors.js, color-picker.js)

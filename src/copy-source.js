@@ -1,3 +1,4 @@
+import { t } from "../desktop/i18n.mjs";
 import { textOffset } from "./positions.js";
 import { SELECTED } from "./formula-selection.js";
 
@@ -175,8 +176,9 @@ function renderedCopy(range) {
   return { html, text };
 }
 
-export function wireSourceCopy({ host, source, skip = () => false }) {
+export function wireSourceCopy({ host, source, skip = () => false, report }) {
   let rendered = false;
+  let renderedCopied = false;
   host.ownerDocument.addEventListener("copy", (event) => {
     const range = clipped(host);
     if (!range || skip(event)) return;
@@ -188,6 +190,7 @@ export function wireSourceCopy({ host, source, skip = () => false }) {
       event.clipboardData.setData("text/html", html);
       event.clipboardData.setData("text/plain", text);
       event.preventDefault();
+      renderedCopied = true;
       return;
     }
     const text = source();
@@ -202,12 +205,22 @@ export function wireSourceCopy({ host, source, skip = () => false }) {
       event.shiftKey &&
       !event.altKey &&
       event.code === "KeyC" &&
-      clipped(host)
+      clipped(host) &&
+      !skip(event)
     ) {
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest('input, textarea, [contenteditable="true"]')) return;
       event.preventDefault();
       rendered = true;
-      document.execCommand("copy");
-      rendered = false;
+      renderedCopied = false;
+      let ok = false;
+      try {
+        ok = host.ownerDocument.execCommand("copy");
+      } finally {
+        rendered = false;
+      }
+      if (ok && renderedCopied) report?.(t("已复制"));
+      else if (!ok) report?.(t("复制失败"));
     }
   });
 }

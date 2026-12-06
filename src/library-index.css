@@ -429,10 +429,14 @@
 /* A closed folder whose entries were listed before, and a closed note with
    sub-pages: how many, quietly at the row's end. Not while the row's own
    button shows there. */
-#tree details.folder:not([open], .outside) > summary[data-count] {
+#tree
+  details.folder:is(:not([open]), [data-fold-closing]):not(.outside)
+  > summary[data-count] {
   padding-right: 30px;
 }
-#tree details.folder:not([open], .outside) > summary[data-count]::after,
+#tree
+  details.folder:is(:not([open]), [data-fold-closing]):not(.outside)
+  > summary[data-count]::after,
 #tree .page.closed > .page-row[data-count]::after {
   content: attr(data-count);
   color: var(--muted);
@@ -440,7 +444,9 @@
   font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
-#tree details.folder:not([open], .outside) > summary[data-count]::after {
+#tree
+  details.folder:is(:not([open]), [data-fold-closing]):not(.outside)
+  > summary[data-count]::after {
   position: absolute;
   top: 50%;
   right: 7px;

@@ -644,14 +644,19 @@ export function wireAppearance(
       if (!isAvailable(fs)) continue;
       const matches = [];
       for (const settingRow of fs.querySelectorAll(".setting")) {
-        if (settingRow.hidden) continue;
+        if (settingRow.hidden || settingRow.closest(".settings-group[hidden]"))
+          continue;
         const info = rowText(settingRow);
         if (!info) continue;
-        if (
-          info.name.toLowerCase().includes(query) ||
-          info.note.toLowerCase().includes(query)
-        )
-          matches.push({ settingRow, ...info });
+        const haystack = [
+          info.name,
+          info.note,
+          settingRow.dataset.baseNote || "",
+          settingRow.dataset.synonyms || "",
+        ]
+          .join("\n")
+          .toLowerCase();
+        if (haystack.includes(query)) matches.push({ settingRow, ...info });
       }
       if (!matches.length) continue;
       const group = document.createElement("section");
@@ -680,6 +685,10 @@ export function wireAppearance(
         button.onclick = () => {
           clearSearch({ restore: false });
           selectPage(fs.id);
+          const collapsible = hit.settingRow.closest(
+            "details.settings-group-collapsible",
+          );
+          if (collapsible) collapsible.open = true;
           highlightRow(hit.settingRow);
         };
         item.append(button);
@@ -761,6 +770,14 @@ export function wireAppearance(
   );
 
   searchInput.addEventListener("input", renderSearch);
+  searchInput.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || resultsEl.hidden) return;
+    const first = resultsEl.querySelector(".settings-search-item");
+    if (first) {
+      event.preventDefault();
+      first.click();
+    }
+  });
   clearSearchBtn.onclick = () => {
     clearSearch();
     searchInput.focus();

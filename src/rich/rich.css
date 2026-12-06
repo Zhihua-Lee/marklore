@@ -60,7 +60,7 @@
   border-radius: 3px;
 }
 #rich pre[data-params="$$"],
-#rich .raw-block pre {
+#rich .raw-block pre:not(.diagram-host) {
   font-family: var(--font-code);
   font-size: 0.85em;
 }

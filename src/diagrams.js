@@ -41,7 +41,12 @@ async function draw(source, fontSize, maxWidth) {
 }
 
 function textSize(host) {
-  const prose = host.closest?.(".prose") || host.querySelector?.(".prose");
+  // Edit mode draws a diagram's node view before it is attached: take the
+  // Edit pane's text size then.
+  const prose =
+    host.closest?.(".prose") ||
+    host.querySelector?.(".prose") ||
+    (!host.isConnected && document.querySelector("#rich.prose"));
   const base = parseFloat(getComputedStyle(prose || host).fontSize) || 16;
   return Math.round(base * TEXT_RATIO);
 }

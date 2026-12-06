@@ -70,7 +70,9 @@ try {
     path.join(library, "Plan.md"),
     path.join(library, "Roadmap.md"),
   );
-  await row("Roadmap.md").waitFor({ timeout: 5000 });
+  // The index does not list Roadmap.md: its row sits in the closed
+  // "not in the index" group.
+  await row("Roadmap.md").waitFor({ state: "attached", timeout: 5000 });
   const broken = page.locator(
     '#content a.link-broken[data-broken="missing-file"]',
   );
@@ -133,7 +135,14 @@ try {
   );
 
   // A folder holding an open note moves; the note follows edits after it.
+  // Topic is not in the index: open the closed "not in the index" groups.
+  const closed = tree.locator('.tree-unlisted[aria-expanded="false"]');
+  for (let n = 0; n < 20 && (await closed.count()); n++)
+    await closed.first().click();
   await tree.getByText("Topic", { exact: true }).click();
+  await page.waitForFunction(
+    () => !document.querySelector("#tree [data-fold-animating]"),
+  );
   await row("Inner.md").click();
   await page.locator("#content h1", { hasText: "Inner" }).waitFor();
   await tree

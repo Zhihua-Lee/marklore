@@ -74,16 +74,21 @@ try {
   const file = (name) => tree.locator(`button.file[data-name="${name}"]`);
   await file("第一章_集合与映射.md").waitFor();
   // The tree shows notes by their heading, the file in the tooltip; one
-  // named otherwise has a quiet mark offering to unify its names.
+  // named otherwise is known as such but shows no mark (统一名字… stays in
+  // its menu).
   assert.equal(
     await file("第一章_集合与映射.md").innerText(),
     "第一章：集合与映射",
   );
   assert.equal(
-    await file("第一章_集合与映射.md").locator(".name-mark").count(),
-    1,
+    await file("第一章_集合与映射.md").getAttribute("data-mismatch"),
+    "",
   );
-  assert.equal(await file("1.2 映射.md").locator(".name-mark").count(), 0);
+  assert.equal(
+    await file("第一章_集合与映射.md").locator(".name-mark").count(),
+    0,
+  );
+  assert.equal(await file("1.2 映射.md").getAttribute("data-mismatch"), null);
   assert.equal(await file("1.2 映射.md").innerText(), "1.2 映射");
   // The link index has read the library.
   await page.waitForFunction(async () => {
@@ -259,7 +264,8 @@ try {
 
   // ── Unify names: the folder made to agree in one step. ──
   await fs.writeFile(path.join(library, "无标题.md"), "只有正文\n");
-  await file("无标题.md").waitFor();
+  // Not in the index: its row sits in the closed "not in the index" group.
+  await file("无标题.md").waitFor({ state: "attached" });
   await tree
     .locator("details.folder > summary", { hasText: "kb" })
     .first()

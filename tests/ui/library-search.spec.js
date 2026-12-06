@@ -293,3 +293,110 @@ test("unexpanded subfolder note uses indexed title and deduplicates H1", async (
     "Body mentions target",
   );
 });
+
+test("duplicate shown titles show muted relative parent folder and keep title-only hit non-empty", async ({
+  page,
+}) => {
+  await installFolio(page);
+  await page.addInitScript(() => {
+    window.opened = [];
+    window.folio = folioTest.mock({
+      ready: async () => ({
+        incoming: [],
+        restored: [],
+        roots: [{ id: "root", name: "kb", path: "C:/kb" }],
+        settings: { sidebar: true },
+      }),
+      list: async () => [],
+      searchText: async () => ({
+        terms: ["overview"],
+        total: 3,
+        results: [
+          {
+            path: "C:/kb/alpha/Overview.md",
+            name: "Overview.md",
+            title: "Overview",
+            nameHit: true,
+            count: 2,
+            hits: [
+              {
+                line: 1,
+                column: 3,
+                section: "",
+                heading: true,
+                snippet: [["Overview", true]],
+              },
+              {
+                line: 3,
+                column: 1,
+                section: "Overview",
+                heading: false,
+                snippet: [
+                  ["Overview", true],
+                  [" of alpha.", false],
+                ],
+              },
+            ],
+          },
+          {
+            path: "C:/kb/very/long/nested/beta/Overview.md",
+            name: "Overview.md",
+            title: "Overview",
+            nameHit: true,
+            count: 1,
+            hits: [
+              {
+                line: 1,
+                column: 3,
+                section: "",
+                heading: true,
+                snippet: [["Overview", true]],
+              },
+            ],
+          },
+          {
+            path: "C:/kb/Unique.md",
+            name: "Unique.md",
+            title: "Unique",
+            nameHit: false,
+            count: 1,
+            hits: [
+              {
+                line: 3,
+                column: 1,
+                section: "Unique",
+                heading: false,
+                snippet: [
+                  ["Unique ", false],
+                  ["overview", true],
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+      openFromLibrary: async (p) => {
+        window.opened.push(p);
+        return {
+          id: "u",
+          name: "Overview.md",
+          path: p,
+          text: "# Overview\n",
+          version: "1",
+        };
+      },
+    });
+  });
+  await page.goto("/");
+  await page.locator("#file-filter").fill("overview");
+  const notes = page.locator("#tree .text-note");
+  await expect(notes).toHaveCount(3);
+  await expect(notes.nth(0).locator(".text-note-folder")).toHaveText("alpha");
+  await expect(notes.nth(1).locator(".text-note-folder")).toHaveText(
+    "very/long/nested/beta",
+  );
+  await expect(notes.nth(2).locator(".text-note-folder")).toHaveCount(0);
+  // Second Overview only matched its H1; must still show that matched line.
+  await expect(notes.nth(1).locator(".text-hit")).toHaveCount(1);
+  await expect(notes.nth(1).locator(".text-hit-line")).toHaveText("Overview");
+});

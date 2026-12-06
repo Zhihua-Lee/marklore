@@ -1219,9 +1219,45 @@ export function createLibrary({
     out.append(text.slice(at));
     return out;
   }
+  const shownTitleOf = (note) =>
+    note.title ||
+    noteTitles.get(titleKey(note.path)) ||
+    note.name.replace(/\.(md|markdown)$/i, "");
+  function parentFolderPath(filePath) {
+    const matched = browsingRoots()
+      .filter((r) => within(filePath, r.path))
+      .sort((a, b) => b.path.length - a.path.length)[0];
+    if (!matched) {
+      const parts = String(filePath).split(/[\\/]/).filter(Boolean);
+      return parts.length >= 2 ? parts[parts.length - 2] : "";
+    }
+    const base = matched.path.replace(/[\\/]+$/, "");
+    const inside = String(filePath)
+      .slice(base.length)
+      .replace(/^[\\/]+/, "")
+      .replace(/\\/g, "/");
+    const slash = inside.lastIndexOf("/");
+    const relParent = slash >= 0 ? inside.slice(0, slash) : "";
+    const isOutside = !roots.some((r) => within(matched.path, r.path));
+    if (isOutside || roots.length > 1)
+      return relParent ? `${matched.name}/${relParent}` : matched.name;
+    return relParent || matched.name;
+  }
+  function attachFolder(titleBtn, folder) {
+    if (!folder || titleBtn.querySelector(".text-note-folder")) return;
+    titleBtn.classList.add("has-folder");
+    const span = element("span", "text-note-folder");
+    const inner = document.createElement("span");
+    inner.dir = "ltr";
+    inner.textContent = folder;
+    span.append(inner);
+    const count = titleBtn.querySelector(".text-note-count");
+    if (count) count.before(span);
+    else titleBtn.append(span);
+  }
   // One result: the note's name as the tree shows it (its title, else its
   // file name without ".md"; words marked), how many hits, and its best
-  // hits. The title's own line is left out (the name shows it), and a
+  // hits. The title's own line is left out when body hits remain, and a
   // section is named once for the hits that follow in it (a heading found
   // names the section of the hits under it). open(hit) opens it there.
   function resultItem(
@@ -1229,6 +1265,7 @@ export function createLibrary({
     terms,
     open,
     typeset,
+    { folder = null } = {},
   ) {
     const shown =
       indexedTitle ||
@@ -1241,7 +1278,7 @@ export function createLibrary({
     label.append(markWords(shown, terms));
     title.append(label);
     if (count) title.append(element("span", "text-note-count", String(count)));
-    title.onclick = run(() => open(hits[0] || null));
+    if (folder) attachFolder(title, folder);
     item.append(title);
     const plain = (hit) =>
       hit.snippet
@@ -1249,9 +1286,10 @@ export function createLibrary({
         .join("")
         .trim();
     let named = shown;
-    hits = hits.filter(
-      (hit, i) => !(i === 0 && hit.heading && plain(hit) === shown),
-    );
+    const dropH1 =
+      hits.length > 1 && hits[0].heading && plain(hits[0]) === shown;
+    hits = dropH1 ? hits.slice(1) : hits;
+    title.onclick = run(() => open(hits[0] || null));
     for (const hit of hits.slice(0, SHOWN_HITS)) {
       const b = element("button", "text-hit");
       b.title = t("第 {line} 行", { line: hit.line });
@@ -1311,15 +1349,26 @@ export function createLibrary({
     const terms = found.terms.length ? found.terms : [q.toLowerCase()];
     const list = element("div", "search-results"),
       typeset = [];
-    for (const note of found.results)
-      list.append(
-        resultItem(
-          note,
-          terms,
-          (hit) => openResult(note.path, hit, found.terms),
-          typeset,
-        ),
+    const titleCounts = new Map();
+    const rendered = [];
+    for (const note of found.results) {
+      const key = shownTitleOf(note).toLowerCase();
+      titleCounts.set(key, (titleCounts.get(key) || 0) + 1);
+    }
+    for (const note of found.results) {
+      const key = shownTitleOf(note).toLowerCase();
+      const folder =
+        titleCounts.get(key) > 1 ? parentFolderPath(note.path) : null;
+      const item = resultItem(
+        note,
+        terms,
+        (hit) => openResult(note.path, hit, found.terms),
+        typeset,
+        { folder },
       );
+      rendered.push({ key, path: note.path, item });
+      list.append(item);
+    }
     const fragment = document.createDocumentFragment();
     if (!roots.length)
       fragment.append(info(t("用“打开文件夹”加入笔记库后，可以搜索笔记内容")));
@@ -1366,15 +1415,31 @@ export function createLibrary({
         ),
       );
     const shown = new Set(found.results.map((note) => note.path.toLowerCase()));
+    const extraItems = names.items.filter(
+      (file) => !shown.has(file.path.toLowerCase()),
+    );
+    for (const file of extraItems) {
+      const key = shownTitleOf(file).toLowerCase();
+      titleCounts.set(key, (titleCounts.get(key) || 0) + 1);
+    }
+    for (const entry of rendered) {
+      if (titleCounts.get(entry.key) > 1) {
+        const btn = entry.item.querySelector(".text-note-name");
+        if (btn) attachFolder(btn, parentFolderPath(entry.path));
+      }
+    }
     let added = 0;
-    for (const file of names.items) {
-      if (shown.has(file.path.toLowerCase())) continue;
+    for (const file of extraItems) {
+      const key = shownTitleOf(file).toLowerCase();
+      const folder =
+        titleCounts.get(key) > 1 ? parentFolderPath(file.path) : null;
       list.append(
         resultItem(
           file,
           terms,
           async () => add(await api.openChild(file.parent, file.name)),
           [],
+          { folder },
         ),
       );
       added++;

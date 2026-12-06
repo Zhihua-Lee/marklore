@@ -85,9 +85,15 @@ export function wireSidebarWidth({
       style.boxSizing === "content-box"
         ? parseFloat(style.paddingLeft) + parseFloat(style.paddingRight)
         : 0;
+    // The room inside the reader's padding: with the page-drawn scrollbar
+    // the reader keeps the native bar's 8 px gutter as padding.
+    const parent = getComputedStyle(prose.parentElement);
     return columnShrinkWidth({
       sidebar: sidebar.offsetWidth,
-      room: prose.parentElement.clientWidth,
+      room:
+        prose.parentElement.clientWidth -
+        parseFloat(parent.paddingLeft) -
+        parseFloat(parent.paddingRight),
       column: prose.getBoundingClientRect().width,
       full: parseFloat(style.maxWidth) + pad,
     });

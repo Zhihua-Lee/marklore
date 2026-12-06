@@ -209,9 +209,15 @@ test("widening the sidebar eats the blank margin first, held where the reading c
         : 0;
     const full = parseFloat(style.maxWidth) + pad;
     const column = el.getBoundingClientRect().width;
+    // Inside the reader's padding (the drawn scrollbar's gutter).
+    const parent = getComputedStyle(el.parentElement);
+    const room =
+      el.parentElement.clientWidth -
+      parseFloat(parent.paddingLeft) -
+      parseFloat(parent.paddingRight);
     return (
       document.querySelector("#sidebar").offsetWidth +
-      Math.max(0, el.parentElement.clientWidth - column) -
+      Math.max(0, room - column) -
       Math.max(0, full - column)
     );
   });

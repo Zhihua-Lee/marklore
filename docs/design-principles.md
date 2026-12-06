@@ -55,6 +55,24 @@ with license notices in the distribution.
   zoom or raster scaling, and article text has no animated scale or transform.
   Motion follows the system reduced-motion setting.
 - Chinese text is a first-class case in fonts, weight and math sizing.
+- **Fold & disclosure motion**:
+  - State changes that reveal or hide content (heading section folds, `<details>`,
+    long code folds, folder index and library tree groups) are continuous: content
+    collapses toward and unfolds from its toggle control, which stays pinned on
+    screen as the anchor during and after the change.
+  - Reveal/hide uses clipped height plus opacity (content fades out over the
+    first 60% on collapse and fades in from 40% on expand); text is never scaled
+    or transformed.
+  - Duration scales by distance: 180 ms up to 120 px, growing to 260 ms at one
+    viewport; beyond one viewport only the first viewport animates and the rest
+    snaps. Geometry easing is `cubic-bezier(0.22, 1, 0.36, 1)`; disclosure
+    chevrons rotate in 140 ms together.
+  - Content below moves with the clip edge (no end jump), and scroll offset
+    preserves the anchor row's screen `y`.
+  - Instant (0 ms) with `prefers-reduced-motion`, for bulk fold/unfold of more
+    than 8 blocks, and for navigation-driven reveals (find, anchor link, outline
+    jump). Never triggered by scrolling; user input during the animation finishes
+    it at once and acts on the final layout.
 
 ## Performance claims
 

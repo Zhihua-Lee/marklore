@@ -190,6 +190,12 @@
   );
   mask-image: linear-gradient(to bottom, #000 calc(100% - 7em), transparent);
 }
+.prose .code-block[data-fold-animating] pre:not(.diagram-host) {
+  max-height: none;
+  overflow-y: hidden;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
 @media print {
   .code-toolbar {
     display: none;

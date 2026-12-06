@@ -1,3 +1,4 @@
+import { finishFoldMotion } from "./fold-motion.js";
 import { setSectionCollapsed } from "./sections.js";
 import { setCodeCollapsed } from "./code-blocks.js";
 
@@ -459,9 +460,17 @@ export function findPosition(host, from) {
 }
 export function unfold(element) {
   for (let el = element; el; el = el.parentElement) {
-    if (el.tagName === "DETAILS") el.open = true;
-    if (el.classList.contains("code-block")) setCodeCollapsed(el, false);
+    if (el.tagName === "DETAILS") {
+      finishFoldMotion(el);
+      el.removeAttribute("data-fold-closing");
+      el.open = true;
+    }
+    if (el.classList.contains("code-block")) {
+      finishFoldMotion(el);
+      setCodeCollapsed(el, false);
+    }
     if (el.classList.contains("note-section")) {
+      finishFoldMotion(el);
       setSectionCollapsed(el, false);
     }
   }

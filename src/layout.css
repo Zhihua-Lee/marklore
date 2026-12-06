@@ -982,7 +982,7 @@ body.file-drop::after {
 }
 @media (prefers-reduced-motion: no-preference) {
   #appearance .settings-group-chevron {
-    transition: transform 120ms ease;
+    transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
 #appearance .settings-group-chevron .ui-icon {
@@ -990,7 +990,7 @@ body.file-drop::after {
   height: 12px;
 }
 #appearance
-  .settings-group-collapsible[open]
+  .settings-group-collapsible[open]:not([data-fold-closing])
   > .settings-group-toggle
   .settings-group-chevron {
   transform: rotate(90deg);

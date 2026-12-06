@@ -53,6 +53,13 @@ import {
   difference,
 } from "./index-list.js";
 import "./folder-index-view.css";
+import {
+  animateFold,
+  finishAllFoldMotions,
+  finishFoldMotion,
+  prefersReducedMotion,
+  shouldAnimateFold,
+} from "./fold-motion.js";
 
 // Tracks newly created note pages on undo/redo transactions so undoing a
 // "new page" step recycles an untouched file and redoing recreates it.
@@ -1548,10 +1555,30 @@ export function createIndexView({
     [...host.querySelectorAll(".ix-item")].filter(
       (item) => !item.parentElement.closest(".ix-item.closed"),
     );
-  function fold(item, closed) {
+  function fold(item, closed, { animate = false } = {}) {
     const doc = managed();
     const fKey = item?.dataset.foldKey;
     if (!doc || !fKey || !item.hasAttribute("aria-expanded")) return;
+    finishFoldMotion(item);
+    const childrenBox = item.querySelector(":scope > .ix-children");
+    const row = item.querySelector(":scope > .ix-row");
+    const wasClosed = item.classList.contains("closed");
+    const hasChildren = Boolean(
+      childrenBox?.querySelector(":scope > .ix-item"),
+    );
+    const shouldAnim =
+      animate &&
+      childrenBox &&
+      hasChildren &&
+      wasClosed !== closed &&
+      shouldAnimateFold();
+    const reader = shouldAnim ? scroller() : null;
+    const beforeH =
+      shouldAnim && closed ? childrenBox.getBoundingClientRect().height : 0;
+    const anchorTop =
+      shouldAnim && reader && row
+        ? row.getBoundingClientRect().top - reader.getBoundingClientRect().top
+        : null;
     const defClosed = item.dataset.defaultClosed === "true";
     stateOf(doc).tooLarge = null;
     setFoldKey(doc, fKey, defClosed, closed);
@@ -1561,6 +1588,23 @@ export function createIndexView({
       ":scope > .ix-row > .ix-twisty, :scope > .ix-children > .ix-rail",
     ))
       control.setAttribute("aria-expanded", String(!closed));
+    if (shouldAnim) {
+      const naturalH = closed
+        ? beforeH
+        : childrenBox.getBoundingClientRect().height;
+      animateFold({
+        key: item,
+        clipEl: childrenBox,
+        fadeEls: [childrenBox],
+        clipXVisible: true,
+        expanded: !closed,
+        collapsedH: 0,
+        naturalH,
+        scroller: reader,
+        anchor: row,
+        anchorTop,
+      });
+    }
     foldsChanged(doc, { domUpdated: true });
     outlineChanged();
     const info = folderOf(doc);
@@ -1730,14 +1774,9 @@ export function createIndexView({
       beforeTop: targetEl.getBoundingClientRect().top - rRect.top,
     };
   }
-  function restoreScrollAnchor(anchor) {
-    const reader = scroller();
-    if (!reader) return;
-    if (anchor.top0) {
-      reader.scrollTop = 0;
-      return;
-    }
-    const targetEl =
+  function resolveAnchorElement(anchor) {
+    if (!anchor || anchor.top0) return null;
+    return (
       (anchor.ixId &&
         host.querySelector(
           `.ix-item[data-ix-id="${CSS.escape(anchor.ixId)}"]`,
@@ -1747,20 +1786,61 @@ export function createIndexView({
           `.ix-item[data-fold-key="${CSS.escape(anchor.fKey)}"]`,
         )) ||
       (anchor.line != null &&
-        host.querySelector(`.ix-item[data-line="${anchor.line}"]`));
+        host.querySelector(`.ix-item[data-line="${anchor.line}"]`))
+    );
+  }
+  function wantTopFor(anchor, reader) {
+    if (!anchor || anchor.top0 || !reader) return null;
+    const maxOff = Math.max(16, reader.clientHeight - 48);
+    return anchor.beforeTop < 12 ? 16 : Math.min(anchor.beforeTop, maxOff);
+  }
+  function restoreScrollAnchor(anchor) {
+    const reader = scroller();
+    if (!reader) return;
+    if (anchor.top0) {
+      reader.scrollTop = 0;
+      return;
+    }
+    const targetEl = resolveAnchorElement(anchor);
     if (!targetEl) return;
     const rRect = reader.getBoundingClientRect();
-    const maxOff = Math.max(16, reader.clientHeight - 48);
-    const wantTop =
-      anchor.beforeTop < 12 ? 16 : Math.min(anchor.beforeTop, maxOff);
+    const wantTop = wantTopFor(anchor, reader);
     const afterTop = targetEl.getBoundingClientRect().top - rRect.top;
     reader.scrollTop += afterTop - wantTop;
   }
   function collapseItems(doc, items, anchor) {
+    finishAllFoldMotions();
     const st = stateOf(doc);
     st.expandToken++;
     st.tooLarge = null;
-    for (const item of items) {
+    const itemList = [...items];
+    const animate =
+      itemList.length > 0 &&
+      shouldAnimateFold({
+        reducedMotion: prefersReducedMotion(),
+        count: itemList.length,
+        reason: "user",
+      });
+    const itemSet = new Set(itemList);
+    const topItems = animate
+      ? itemList.filter((item) => {
+          let p = item.parentElement?.closest(".ix-item");
+          while (p) {
+            if (itemSet.has(p)) return false;
+            p = p.parentElement?.closest(".ix-item");
+          }
+          return true;
+        })
+      : [];
+    const beforeHeights = new Map();
+    for (const item of topItems) {
+      if (item.classList.contains("closed")) continue;
+      const box = item.querySelector(":scope > .ix-children");
+      if (!box) continue;
+      const h = box.getBoundingClientRect().height;
+      if (h > 0.5) beforeHeights.set(item, { box, h });
+    }
+    for (const item of itemList) {
       const fKey = item.dataset.foldKey;
       const defClosed = item.dataset.defaultClosed === "true";
       setFoldKey(doc, fKey, defClosed, true);
@@ -1791,11 +1871,38 @@ export function createIndexView({
         hiddenTab.tabIndex = 0;
       }
     }
-    restoreScrollAnchor(anchor);
+    if (animate && beforeHeights.size) {
+      const reader = scroller();
+      const anchorEl = resolveAnchorElement(anchor);
+      const wantTop = wantTopFor(anchor, reader);
+      let pinned = false;
+      for (const [item, { box, h }] of beforeHeights) {
+        const usePin = !pinned;
+        const started = animateFold({
+          key: item,
+          clipEl: box,
+          fadeEls: [box],
+          clipXVisible: true,
+          expanded: false,
+          collapsedH: 0,
+          naturalH: h,
+          scroller: usePin ? reader : null,
+          anchor: usePin ? anchorEl : null,
+          anchorTop: usePin ? wantTop : null,
+          anchorMode: usePin && anchor?.top0 ? "top0" : "pin",
+          count: itemList.length,
+        });
+        if (started && usePin) pinned = true;
+      }
+      if (!pinned) restoreScrollAnchor(anchor);
+    } else {
+      restoreScrollAnchor(anchor);
+    }
     foldsChanged(doc, { domUpdated: true });
     outlineChanged();
   }
   function collapseOneLevel() {
+    finishAllFoldMotions();
     const doc = managed();
     if (!doc) return false;
     const group = deepestOpenGroup();
@@ -1805,6 +1912,7 @@ export function createIndexView({
     return true;
   }
   function collapseLevel1() {
+    finishAllFoldMotions();
     const doc = managed();
     if (!doc) return false;
     const anchor = scrollAnchorFor('.ix-item[aria-level="1"]');
@@ -1819,6 +1927,7 @@ export function createIndexView({
     return true;
   }
   async function expandOneLevel() {
+    finishAllFoldMotions();
     const doc = managed();
     if (!doc) return false;
     const st = stateOf(doc);
@@ -1877,7 +1986,44 @@ export function createIndexView({
     }
     st.tooLarge = null;
     if (!drawn) rerender(doc);
-    restoreScrollAnchor(anchor);
+    const animate =
+      drawn &&
+      shouldAnimateFold({
+        reducedMotion: prefersReducedMotion(),
+        count: group.items.length,
+        reason: "user",
+      });
+    if (animate) {
+      const reader = scroller();
+      const anchorEl = resolveAnchorElement(anchor);
+      const wantTop = wantTopFor(anchor, reader);
+      let pinned = false;
+      for (const item of group.items) {
+        const box = item.querySelector(":scope > .ix-children");
+        if (!box) continue;
+        const naturalH = box.getBoundingClientRect().height;
+        if (naturalH <= 0.5) continue;
+        const usePin = !pinned;
+        const started = animateFold({
+          key: item,
+          clipEl: box,
+          fadeEls: [box],
+          clipXVisible: true,
+          expanded: true,
+          collapsedH: 0,
+          naturalH,
+          scroller: usePin ? reader : null,
+          anchor: usePin ? anchorEl : null,
+          anchorTop: usePin ? wantTop : null,
+          anchorMode: usePin && anchor?.top0 ? "top0" : "pin",
+          count: group.items.length,
+        });
+        if (started && usePin) pinned = true;
+      }
+      if (!pinned) restoreScrollAnchor(anchor);
+    } else {
+      restoreScrollAnchor(anchor);
+    }
     if (info?.status === "ready")
       loadExcerpts(doc, info, collectVisibleNotesFromDom(doc, info));
     foldsChanged(doc, { domUpdated: drawn });
@@ -2527,7 +2673,7 @@ export function createIndexView({
       event.preventDefault();
       const action = control.dataset.ix;
       if (action === "fold") {
-        fold(item, !item.classList.contains("closed"));
+        fold(item, !item.classList.contains("closed"), { animate: true });
         // The keys stay on the entry folded (no ring for a click).
         return focusItem(item, false);
       }
@@ -2547,10 +2693,39 @@ export function createIndexView({
       }
       if (action === "tray") {
         const tray = control.closest(".ix-unlisted");
+        const itemsBox = tray?.querySelector(":scope > .ix-unlisted-items");
         const state = stateOf(doc);
-        state.tray = tray.classList.contains("closed");
-        tray.classList.toggle("closed", !state.tray);
-        control.setAttribute("aria-expanded", String(state.tray));
+        const open = tray.classList.contains("closed");
+        state.tray = open;
+        if (!itemsBox || !shouldAnimateFold()) {
+          tray.classList.toggle("closed", !open);
+          control.setAttribute("aria-expanded", String(open));
+          return;
+        }
+        finishFoldMotion(tray);
+        const beforeH = open ? 0 : itemsBox.getBoundingClientRect().height;
+        const reader = scroller();
+        const anchorTop = reader
+          ? control.getBoundingClientRect().top -
+            reader.getBoundingClientRect().top
+          : null;
+        tray.classList.toggle("closed", !open);
+        control.setAttribute("aria-expanded", String(open));
+        const naturalH = open
+          ? itemsBox.getBoundingClientRect().height
+          : beforeH;
+        animateFold({
+          key: tray,
+          clipEl: itemsBox,
+          fadeEls: [itemsBox],
+          clipXVisible: true,
+          expanded: open,
+          collapsedH: 0,
+          naturalH,
+          scroller: reader,
+          anchor: control,
+          anchorTop,
+        });
         return;
       }
       if (doc.generated) return;
@@ -2656,10 +2831,10 @@ export function createIndexView({
         const open = !item.classList.contains("closed");
         const hasChildren = item.hasAttribute("aria-expanded");
         if (key === "ArrowRight") {
-          if (hasChildren && !open) fold(item, false);
+          if (hasChildren && !open) fold(item, false, { animate: true });
           else if (hasChildren)
             focusItem(item.querySelector(":scope > .ix-children > .ix-item"));
-        } else if (hasChildren && open) fold(item, true);
+        } else if (hasChildren && open) fold(item, true, { animate: true });
         else {
           const parent = item.parentElement.closest(".ix-item");
           if (parent) focusItem(parent);

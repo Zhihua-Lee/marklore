@@ -5,6 +5,11 @@
 import { Plugin, PluginKey, TextSelection } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
 import { schema } from "./markdown.js";
+import {
+  animateFold,
+  finishAllFoldMotions,
+  finishFoldMotion,
+} from "../fold-motion.js";
 
 const key = new PluginKey("details");
 const folded = (doc, pos, node) =>
@@ -74,8 +79,64 @@ export const details = new Plugin({
       if (!dom?.getBoundingClientRect) return false;
       if (event.clientX > dom.getBoundingClientRect().left + 2) return false;
       const $summary = view.state.doc.resolve(nodePos);
-      view.dispatch(view.state.tr.setMeta(key, $summary.before()));
+      const detailsPos = $summary.before();
+      const detailsDom = view.nodeDOM(detailsPos);
+      if (!detailsDom) {
+        view.dispatch(view.state.tr.setMeta(key, detailsPos));
+        return true;
+      }
+      finishFoldMotion(detailsDom);
+      const wasFolded = detailsDom.classList.contains("rich-folded");
+      const beforeH = detailsDom.getBoundingClientRect().height;
+      const scroller = view.dom.closest("#rich-reader");
+      const anchorTop = scroller
+        ? dom.getBoundingClientRect().top - scroller.getBoundingClientRect().top
+        : null;
+      view.dispatch(view.state.tr.setMeta(key, detailsPos));
+      const afterDom = view.nodeDOM(detailsPos);
+      if (afterDom) {
+        const afterSummary = afterDom.querySelector(":scope > .rich-summary");
+        const afterH = afterDom.getBoundingClientRect().height;
+        const fadeEls = [...afterDom.children].filter(
+          (c) => c !== afterSummary,
+        );
+        animateFold({
+          key: afterDom,
+          clipEl: afterDom,
+          fadeEls,
+          expanded: wasFolded,
+          collapsedH: wasFolded ? beforeH : afterH,
+          naturalH: wasFolded ? afterH : beforeH,
+          scroller,
+          anchor: afterSummary || dom,
+          anchorTop,
+          onBeforeAttr: () => view.domObserver?.stop(),
+          onAfterAttr: () => view.domObserver?.start(),
+        });
+      }
       return true;
     },
+  },
+  view() {
+    return {
+      update(editorView, prevState) {
+        const prevSet = key.getState(prevState);
+        const nextSet = key.getState(editorView.state);
+        if (prevSet === nextSet) return;
+        for (const el of editorView.dom.querySelectorAll(
+          ".rich-details[data-fold-animating]",
+        )) {
+          if (
+            el.dataset.foldAnimating === "collapsing" &&
+            !el.classList.contains("rich-folded")
+          ) {
+            finishFoldMotion(el);
+          }
+        }
+      },
+      destroy() {
+        finishAllFoldMotions();
+      },
+    };
   },
 });

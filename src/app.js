@@ -83,6 +83,12 @@ import {
   anchorOffset,
 } from "./positions.js";
 import { icon } from "./icons.js";
+import {
+  finishAllFoldMotions,
+  prefersReducedMotion,
+  shouldAnimateFold,
+  wireDetailsFold,
+} from "./fold-motion.js";
 import { setSectionCollapsed, watchSections } from "./sections.js";
 import {
   appearanceMarkup,
@@ -945,7 +951,7 @@ function capture() {
     .map((el) => el.dataset.foldKey)
     .concat(preservedIx);
   doc.details = [...$("#content").querySelectorAll("details")]
-    .map((el, i) => (el.open ? i : -1))
+    .map((el, i) => (el.open && !el.hasAttribute("data-fold-closing") ? i : -1))
     .filter((i) => i >= 0);
 }
 function restore(
@@ -1298,6 +1304,7 @@ function render(preserve) {
     fragment = result.fragment;
   }
   if (!patch) keep();
+  if (result) finishAllFoldMotions();
   const changed = previewCache.update(container, doc.id, doc.html, fragment, {
     hydrate: doc.hydrate,
     bytes: doc.renderBytes,
@@ -1523,6 +1530,7 @@ function foldActive(action = "expand") {
   const reader = $("#reader");
   const allSections = [...container.querySelectorAll(".note-section")];
   if (!allSections.length) return false;
+  finishAllFoldMotions();
   let targets = null;
   let collapsed = false;
   if (action === "expand") {
@@ -1559,14 +1567,59 @@ function foldActive(action = "expand") {
   const beforeTop = anchorSection
     ? anchorSection.getBoundingClientRect().top - rRect.top
     : 0;
-  for (const el of targets) setSectionCollapsed(el, collapsed);
-  if (reader) {
-    if (wasAtTop) reader.scrollTop = 0;
-    else if (anchorSection) {
-      const maxOff = Math.max(16, reader.clientHeight - 48);
-      const wantTop = beforeTop < 12 ? 16 : Math.min(beforeTop, maxOff);
-      const afterTop = anchorSection.getBoundingClientRect().top - rRect.top;
-      reader.scrollTop += afterTop - wantTop;
+  const wantTop = anchorSection
+    ? beforeTop < 12
+      ? 16
+      : Math.min(beforeTop, Math.max(16, reader.clientHeight - 48))
+    : null;
+  const animate = shouldAnimateFold({
+    reducedMotion: prefersReducedMotion(),
+    count: targets.length,
+    reason: "user",
+  });
+  const targetSet = new Set(targets);
+  const topTargets = targets.filter((el) => {
+    let p = el.parentElement?.closest(".note-section");
+    while (p) {
+      if (targetSet.has(p)) return false;
+      p = p.parentElement?.closest(".note-section");
+    }
+    return true;
+  });
+  if (!animate) {
+    for (const el of targets) setSectionCollapsed(el, collapsed);
+    if (reader) {
+      if (wasAtTop) reader.scrollTop = 0;
+      else if (anchorSection) {
+        const afterTop = anchorSection.getBoundingClientRect().top - rRect.top;
+        reader.scrollTop += afterTop - wantTop;
+      }
+    }
+  } else {
+    const topSet = new Set(topTargets);
+    for (const el of targets)
+      if (!topSet.has(el)) setSectionCollapsed(el, collapsed);
+    const ordered =
+      anchorSection && topSet.has(anchorSection)
+        ? [anchorSection, ...topTargets.filter((el) => el !== anchorSection)]
+        : topTargets;
+    let pinned = false;
+    for (const el of ordered) {
+      const usePin = !pinned;
+      const started = setSectionCollapsed(el, collapsed, {
+        animate: true,
+        count: targets.length,
+        scroller: usePin ? reader : null,
+        anchor: usePin
+          ? anchorSection?.firstElementChild ||
+            anchorSection ||
+            el.firstElementChild
+          : null,
+        anchorTop: usePin ? wantTop : null,
+        anchorMode: usePin && wasAtTop ? "top0" : "pin",
+        onDone: usePin ? () => outline.schedule() : null,
+      });
+      if (started && usePin) pinned = true;
     }
   }
   capture();
@@ -2103,6 +2156,17 @@ linkPreview.attach({
 });
 wireCodeBlocks($("#content"), toast);
 wireCodeBlocks($("#rich"), toast);
+wireDetailsFold($("#content"), {
+  scroller: $("#reader"),
+  onToggle: () => {
+    capture();
+    scheduleSession();
+  },
+});
+wireDetailsFold($("#rich"), {
+  scroller: $("#rich-reader"),
+  selector: "details.front-matter, details.fm-more",
+});
 wireImageErrors(api, toast);
 let locationTimer;
 function highlightLocation(from, to = from + 1) {
@@ -2250,7 +2314,12 @@ $("#content").addEventListener(
     if (fold) {
       const section = fold.closest(".note-section"),
         collapsed = !section.classList.contains("collapsed");
-      setSectionCollapsed(section, collapsed);
+      setSectionCollapsed(section, collapsed, {
+        animate: true,
+        scroller: $("#reader"),
+        anchor: section.firstElementChild,
+        onDone: () => outline.schedule(),
+      });
       capture();
       scheduleSession();
       outline.schedule();

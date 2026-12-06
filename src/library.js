@@ -4,6 +4,12 @@ import { excludedBy } from "../desktop/excluded.mjs";
 import { renderMarkdown, loadMath, mayContainMath } from "./markdown.js";
 import { movedPathOf } from "../desktop/link-rewrite.mjs";
 import { icon } from "./icons.js";
+import {
+  animateFold,
+  finishFoldMotion,
+  shouldAnimateFold,
+  toggleDetailsFold,
+} from "./fold-motion.js";
 import { clipped, wireTreeTip } from "./tree-tip.js";
 import { attach as attachAutoscroll } from "./drag-autoscroll.js";
 import { isIndexName } from "../desktop/folder-index.mjs";
@@ -261,7 +267,8 @@ export function createLibrary({
     const current = $("#tree").querySelector('[aria-current="page"]');
     // A note under a folded sub-page: unfold the pages above it.
     for (let page = current?.closest(".page.closed"); page;) {
-      page.querySelector(":scope > .page-row > .page-twisty").click();
+      if (page.reveal) page.reveal();
+      else page.querySelector(":scope > .page-row > .page-twisty").click();
       page = page.parentElement.closest(".page.closed");
     }
     current?.scrollIntoView({ block: "nearest" });
@@ -341,14 +348,57 @@ export function createLibrary({
     toggle.setAttribute("aria-label", t("未列入目录（{count}）", { count }));
     const entries = element("div", "tree-unlisted-entries");
     entries.setAttribute("role", "group");
-    const fold = (open) => {
+    const fold = (open, { animate = false } = {}) => {
+      finishFoldMotion(entries);
+      const wasOpen = toggle.getAttribute("aria-expanded") === "true";
       toggle.setAttribute("aria-expanded", String(open));
-      entries.hidden = !open;
       if (open) openUnlisted.add(key);
       else openUnlisted.delete(key);
+      if (!animate || wasOpen === open || !shouldAnimateFold()) {
+        entries.hidden = !open;
+        return;
+      }
+      const tree = $("#tree");
+      const anchorTop = tree
+        ? toggle.getBoundingClientRect().top - tree.getBoundingClientRect().top
+        : null;
+      if (open) {
+        entries.hidden = false;
+        const naturalH = entries.getBoundingClientRect().height;
+        animateFold({
+          key: entries,
+          clipEl: entries,
+          fadeEls: [entries],
+          clipXVisible: true,
+          expanded: true,
+          collapsedH: 0,
+          naturalH,
+          scroller: tree,
+          anchor: toggle,
+          anchorTop,
+        });
+      } else {
+        const naturalH = entries.getBoundingClientRect().height;
+        animateFold({
+          key: entries,
+          clipEl: entries,
+          fadeEls: [entries],
+          clipXVisible: true,
+          expanded: false,
+          collapsedH: 0,
+          naturalH,
+          scroller: tree,
+          anchor: toggle,
+          anchorTop,
+          onDone: () => {
+            entries.hidden = true;
+          },
+        });
+      }
     };
-    toggle.onclick = () => fold(entries.hidden);
-    entries.reveal = () => fold(true);
+    toggle.onclick = () =>
+      fold(toggle.getAttribute("aria-expanded") !== "true", { animate: true });
+    entries.reveal = () => fold(true, { animate: false });
     fold(openUnlisted.has(key));
     return [toggle, entries];
   }
@@ -447,17 +497,47 @@ export function createLibrary({
       const twisty = element("button", "page-twisty");
       const pages = element("div", "pages");
       pages.setAttribute("role", "group");
-      const fold = (closed) => {
+      const fold = (closed, { animate = false } = {}) => {
+        finishFoldMotion(page);
+        const wasClosed = page.classList.contains("closed");
+        const shouldAnim =
+          animate && wasClosed !== closed && shouldAnimateFold();
+        const tree = shouldAnim ? $("#tree") : null;
+        const beforeH =
+          shouldAnim && closed ? pages.getBoundingClientRect().height : 0;
+        const anchorTop =
+          shouldAnim && tree
+            ? row.getBoundingClientRect().top - tree.getBoundingClientRect().top
+            : null;
         page.classList.toggle("closed", closed);
         twisty.setAttribute("aria-expanded", String(!closed));
         if (closed) closedPages.add(child.path);
         else closedPages.delete(child.path);
+        if (shouldAnim) {
+          const naturalH = closed
+            ? beforeH
+            : pages.getBoundingClientRect().height;
+          animateFold({
+            key: page,
+            clipEl: pages,
+            fadeEls: [pages],
+            clipXVisible: true,
+            expanded: !closed,
+            collapsedH: 0,
+            naturalH,
+            scroller: tree,
+            anchor: row,
+            anchorTop,
+          });
+        }
       };
       twisty.setAttribute(
         "aria-label",
         t("展开或折叠 {name} 的子页", { name: child.name }),
       );
-      twisty.onclick = () => fold(!page.classList.contains("closed"));
+      twisty.onclick = () =>
+        fold(!page.classList.contains("closed"), { animate: true });
+      page.reveal = () => fold(false, { animate: false });
       fold(closedPages.has(child.path));
       row.append(twisty, b);
       page.append(row, pages);
@@ -850,30 +930,84 @@ export function createLibrary({
     }
     // Entries load once, when the folder is first opened.
     let loading = null;
+    let loaded = false;
     const load = () =>
       (loading ??= (async () => {
         await fillFolder(details, entry, await api.list(entry.id));
+        loaded = true;
         markCurrentFile();
       })().catch((e) => {
         loading = null;
         throw e;
       }));
+    const key = pathKey(entry.path);
+    const syncFolderState = (isOpen) => {
+      if (!details.isConnected) return;
+      if (details.classList.contains("root")) {
+        if (isOpen) foldedRoots.delete(key);
+        else foldedRoots.add(key);
+      } else if (isOpen) expanded.add(key);
+      else expanded.delete(key);
+    };
+    const toggleFolder = async (targetOpen, { animate = true } = {}) => {
+      const tree = $("#tree");
+      if (!animate || !shouldAnimateFold()) {
+        details.removeAttribute("data-fold-closing");
+        details.open = targetOpen;
+        return;
+      }
+      if (!targetOpen || loaded) {
+        toggleDetailsFold(details, targetOpen, {
+          scroller: tree,
+          onStateChange: (_el, isOpen) => syncFolderState(isOpen),
+        });
+        return;
+      }
+      finishFoldMotion(details);
+      const closedH = details.getBoundingClientRect().height;
+      const anchorTop = tree
+        ? summary.getBoundingClientRect().top - tree.getBoundingClientRect().top
+        : null;
+      details.removeAttribute("data-fold-closing");
+      details.open = true;
+      await load().catch(() => {});
+      if (!details.isConnected || !details.open) return;
+      const naturalH = details.getBoundingClientRect().height;
+      const fadeEls = [...details.children].filter((c) => c !== summary);
+      animateFold({
+        key: details,
+        clipEl: details,
+        fadeEls,
+        expanded: true,
+        collapsedH: closedH,
+        naturalH,
+        scroller: tree,
+        anchor: summary,
+        anchorTop,
+      });
+    };
+    details._toggleFolder = toggleFolder;
+    summary.addEventListener("click", (event) => {
+      if (event.target.closest?.(".folder-index-open, input")) return;
+      event.preventDefault();
+      const targetOpen = !(
+        details.open && !details.hasAttribute("data-fold-closing")
+      );
+      toggleFolder(targetOpen, { animate: true });
+    });
     details.load = async () => {
+      finishFoldMotion(details);
+      details.removeAttribute("data-fold-closing");
       details.open = true;
       await load();
     };
-    const key = pathKey(entry.path);
     details.addEventListener(
       "toggle",
       run(async () => {
         // Remembered for the next rebuild, as the reader left it.
-        if (details.isConnected) {
-          if (details.classList.contains("root")) {
-            if (details.open) foldedRoots.delete(key);
-            else foldedRoots.add(key);
-          } else if (details.open) expanded.add(key);
-          else expanded.delete(key);
-        }
+        const isOpen =
+          details.open && !details.hasAttribute("data-fold-closing");
+        syncFolderState(isOpen);
         if (!details.open) return;
         await load();
         // Open again after a rebuild: the reader's place stays.
@@ -976,10 +1110,11 @@ export function createLibrary({
     // counts as the reader left it.
     for (const details of tree.querySelectorAll("details.folder")) {
       const key = pathKey(details.dataset.path);
+      const isOpen = details.open && !details.hasAttribute("data-fold-closing");
       if (details.classList.contains("root")) {
-        if (details.open) foldedRoots.delete(key);
+        if (isOpen) foldedRoots.delete(key);
         else foldedRoots.add(key);
-      } else if (details.open) expanded.add(key);
+      } else if (isOpen) expanded.add(key);
       else expanded.delete(key);
     }
     const fragment = document.createDocumentFragment(),
@@ -1297,11 +1432,15 @@ export function createLibrary({
   function foldOf(row) {
     if (row.matches("summary")) {
       const details = row.parentElement;
+      const open = details.open && !details.hasAttribute("data-fold-closing");
       return {
         own: details,
         inside: details,
-        open: details.open,
-        set: (open) => (details.open = open),
+        open,
+        set: (next) =>
+          details._toggleFolder
+            ? details._toggleFolder(next, { animate: true })
+            : (details.open = next),
       };
     }
     if (row.matches(".tree-unlisted")) {

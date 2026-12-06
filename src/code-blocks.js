@@ -1,5 +1,10 @@
 import { icon } from "./icons.js";
 import { t } from "../desktop/i18n.mjs";
+import {
+  animateFold,
+  finishFoldMotion,
+  shouldAnimateFold,
+} from "./fold-motion.js";
 
 function action(document, className, text, label) {
   const button = document.createElement("button");
@@ -65,19 +70,50 @@ export function decorateCodeBlocks(fragment, { fold = true } = {}) {
   }
 }
 
-export function setCodeCollapsed(frame, collapsed) {
+export function setCodeCollapsed(
+  frame,
+  collapsed,
+  { animate = false, scroller = null } = {},
+) {
+  finishFoldMotion(frame);
+  const wasCollapsed = frame.classList.contains("code-collapsed");
+  const pre = frame.querySelector(":scope > pre:not(.diagram-host)");
+  const toolbar = frame.querySelector(":scope > .code-toolbar");
+  const shouldAnim =
+    animate && pre && wasCollapsed !== collapsed && shouldAnimateFold();
+  const beforeH = shouldAnim ? pre.getBoundingClientRect().height : 0;
+  const anchorTop =
+    shouldAnim && scroller && toolbar
+      ? toolbar.getBoundingClientRect().top -
+        scroller.getBoundingClientRect().top
+      : null;
+
   frame.classList.toggle("code-collapsed", collapsed);
   const button = frame.querySelector(".code-fold");
-  if (!button) return;
-  button.setAttribute("aria-expanded", String(!collapsed));
-  button.textContent = collapsed
-    ? t("展开 · {lines} 行", { lines: button.dataset.lines })
-    : t("收起");
-  button.setAttribute(
-    "aria-label",
-    collapsed ? t("展开完整代码") : t("收起长代码"),
-  );
-  button.title = button.getAttribute("aria-label");
+  if (button) {
+    button.setAttribute("aria-expanded", String(!collapsed));
+    button.textContent = collapsed
+      ? t("展开 · {lines} 行", { lines: button.dataset.lines })
+      : t("收起");
+    button.setAttribute(
+      "aria-label",
+      collapsed ? t("展开完整代码") : t("收起长代码"),
+    );
+    button.title = button.getAttribute("aria-label");
+  }
+  if (!shouldAnim) return false;
+  const afterH = pre.getBoundingClientRect().height;
+  return animateFold({
+    key: frame,
+    clipEl: pre,
+    expanded: !collapsed,
+    collapsedH: collapsed ? afterH : beforeH,
+    naturalH: collapsed ? beforeH : afterH,
+    scroller,
+    anchor: toolbar,
+    anchorTop,
+    fadeOpacity: false,
+  });
 }
 
 export function wireCodeBlocks(host, report) {
@@ -97,7 +133,10 @@ export function wireCodeBlocks(host, report) {
       return;
     }
     if (button.classList.contains("code-fold")) {
-      setCodeCollapsed(frame, !frame.classList.contains("code-collapsed"));
+      setCodeCollapsed(frame, !frame.classList.contains("code-collapsed"), {
+        animate: true,
+        scroller: host.closest("#reader, #rich-reader") || host.parentElement,
+      });
       return;
     }
     button.disabled = true;

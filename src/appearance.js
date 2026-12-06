@@ -1,5 +1,6 @@
 import { t } from "../desktop/i18n.mjs";
 import { icon } from "./icons.js";
+import { wireDetailsFold } from "./fold-motion.js";
 import {
   readingWeight,
   bodyFontWeight,
@@ -529,6 +530,10 @@ export function wireAppearance(
     searchInput = $("#settings-search"),
     clearSearchBtn = $("#settings-search-clear"),
     resultsEl = $("#settings-search-results");
+  wireDetailsFold(dialog, {
+    scroller: () => pane,
+    selector: "details.settings-group-collapsible",
+  });
   const target = (id) => document.getElementById(id);
   const isAvailable = (fs) =>
     Boolean(

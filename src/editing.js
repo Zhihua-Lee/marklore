@@ -57,6 +57,9 @@ const buttons = [
   ["table", t("插入表格"), icon("table")],
   ["properties", t("属性"), icon("properties")],
 ];
+let pickImage = null;
+export const triggerInsertImage = () => pickImage?.();
+
 export function wireEditing({
   view,
   getDocument,
@@ -70,6 +73,7 @@ export function wireEditing({
   // Undo and redo handled elsewhere (an index file's view): true when done.
   history = () => false,
 }) {
+  pickImage = insertImage;
   const host = document.createElement("div");
   host.className = "editing-tools";
   host.setAttribute("role", "group");

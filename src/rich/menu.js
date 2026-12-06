@@ -15,6 +15,8 @@ import {
 import { t } from "../../desktop/i18n.mjs";
 import { schema } from "./markdown.js";
 import { linkAt, editLink, setHref } from "./links.js";
+import { richAnchorMenuState, copyRichLinkHere } from "../link-here.js";
+import { triggerInsertImage } from "../editing.js";
 
 export function attachMenu(view, { follow, extra = () => [] }) {
   const menu = document.createElement("div");
@@ -75,19 +77,40 @@ export function attachMenu(view, { follow, extra = () => [] }) {
           TextSelection.near(view.state.doc.resolve(hit.pos)),
         ),
       );
+    const hitPos = hit?.pos ?? view.state.selection.from;
+    const hitTarget = e.target;
     const state = view.state;
     const items = [];
+    const inTable = isInTable(state);
+    const anchor = inTable
+      ? null
+      : richAnchorMenuState(view, hitTarget, hitPos);
+    const anchorItem = anchor
+      ? [
+          t("复制指向这里的链接"),
+          () => copyRichLinkHere(view, hitTarget, hitPos),
+          "",
+          anchor.disabled,
+        ]
+      : null;
     const link = linkAt(state);
     if (link) {
       items.push([t("编辑链接"), () => editLink(view)]);
       if (link.href) items.push([t("打开链接"), () => follow(link.href)]);
       items.push([t("移除链接"), () => setHref(view, link, "")]);
+      if (anchorItem) items.push(anchorItem);
       items.push(null);
-    } else if (!state.selection.empty) {
-      items.push([t("添加链接…"), () => editLink(view), "Ctrl+K"]);
-      items.push(null);
+    } else {
+      if (anchorItem) {
+        items.push(anchorItem);
+        items.push(null);
+      }
+      if (!state.selection.empty) {
+        items.push([t("添加链接…"), () => editLink(view), "Ctrl+K"]);
+        items.push(null);
+      }
     }
-    if (isInTable(state)) {
+    if (inTable) {
       items.push([t("上方插入行"), run(addRowBefore)]);
       items.push([t("下方插入行"), run(addRowAfter)]);
       items.push([t("左侧插入列"), run(addColumnBefore)]);
@@ -100,7 +123,10 @@ export function attachMenu(view, { follow, extra = () => [] }) {
       items.push([t("删除这一行"), run(deleteRow)]);
       items.push([t("删除这一列"), run(deleteColumn)]);
       items.push([t("删除表格"), run(deleteTable)]);
-    } else items.push([t("插入表格"), insertTable]);
+    } else {
+      items.push([t("插入表格"), insertTable]);
+      items.push([t("插入图片"), () => triggerInsertImage()]);
+    }
     // The note's own (its properties), after a line.
     const more = extra();
     if (more.length) items.push(null, ...more);
@@ -112,12 +138,14 @@ export function attachMenu(view, { follow, extra = () => [] }) {
         b.type = "button";
         b.setAttribute("role", "menuitem");
         b.textContent = item[0];
+        if (item[3]) b.disabled = true;
         if (item[2]) {
           const key = document.createElement("kbd");
           key.textContent = item[2];
           b.append(key);
         }
         b.addEventListener("click", () => {
+          if (item[3]) return;
           close();
           item[1]();
         });

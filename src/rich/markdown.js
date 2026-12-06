@@ -6,7 +6,7 @@
 // from the tree, as close to its own style as the tree remembers (list
 // bullets, emphasis markers, fences, formula delimiters), escaping only
 // where the text would otherwise read as markup.
-import { Schema } from "prosemirror-model";
+import { Schema, Fragment } from "prosemirror-model";
 import {
   schema as base,
   MarkdownParser,
@@ -1508,10 +1508,25 @@ export function insertText(doc, loaded, pos, text) {
   return tr.doc;
 }
 
+function toDiagramBlocks(nodes) {
+  return nodes.map((node) => {
+    if (
+      node.type === S.code_block &&
+      /^mermaid\b/i.test((node.attrs.params || "").trim())
+    )
+      return S.raw_block.create({
+        source: serializeNodes([node]),
+        kind: "diagram",
+      });
+    if (!node.isBlock || node.isTextblock || !node.childCount) return node;
+    return node.copy(Fragment.from(toDiagramBlocks(node.content.content)));
+  });
+}
+
 // Markdown text read as blocks (to close an open formula or block).
 export function parseBlocks(text, env = {}) {
   try {
-    return parser.parse(text, { ...env }).content.content;
+    return toDiagramBlocks(parser.parse(text, { ...env }).content.content);
   } catch {
     return [];
   }

@@ -57,6 +57,15 @@ export function wireAiSettings({ api, getRoots, getSettings, change, report }) {
   );
   let setup = null;
   const key = (p) => p.replace(/[\\/]+$/, "").toLowerCase();
+  function paintConnectNote(count) {
+    const connectNote = $("#ai-connect-note");
+    if (connectNote)
+      connectNote.textContent = count
+        ? t("连接后，它新开的会话就能读取勾选的笔记库、提出修改、收到你的标记")
+        : t(
+            "连接后，它新开的会话就能读取勾选的笔记库、提出修改、收到你的标记；当前尚未开启任何笔记库",
+          );
+  }
   function paint() {
     const roots = getRoots(),
       chosen = new Set((getSettings().aiLibraries || []).map(key));
@@ -92,13 +101,7 @@ export function wireAiSettings({ api, getRoots, getSettings, change, report }) {
             }),
           ]),
     );
-    const connectNote = $("#ai-connect-note");
-    if (connectNote)
-      connectNote.textContent = chosen.size
-        ? t("连接后，它新开的会话就能读取勾选的笔记库、提出修改、收到你的标记")
-        : t(
-            "连接后，它新开的会话就能读取勾选的笔记库、提出修改、收到你的标记；当前尚未开启任何笔记库",
-          );
+    paintConnectNote(chosen.size);
     paintConnections();
   }
 
@@ -151,22 +154,16 @@ export function wireAiSettings({ api, getRoots, getSettings, change, report }) {
     } catch (error) {
       report(error.message);
     }
-    const connectNote = $("#ai-connect-note");
-    if (connectNote)
-      connectNote.textContent = chosen.size
-        ? t("连接后，它新开的会话就能读取勾选的笔记库、提出修改、收到你的标记")
-        : t(
-            "连接后，它新开的会话就能读取勾选的笔记库、提出修改、收到你的标记；当前尚未开启任何笔记库",
-          );
     paintConnections();
   }
 
-  $("#ai-libraries").onchange = () =>
-    change({
-      aiLibraries: [...document.querySelectorAll("#ai-libraries input")]
-        .filter((box) => box.checked)
-        .map((box) => box.dataset.path),
-    });
+  $("#ai-libraries").onchange = () => {
+    const selected = [...document.querySelectorAll("#ai-libraries input")]
+      .filter((box) => box.checked)
+      .map((box) => box.dataset.path);
+    paintConnectNote(selected.length);
+    change({ aiLibraries: selected });
+  };
   // Library folders and connections change while Settings is closed: look
   // again on opening.
   new MutationObserver(() => $("#appearance").open && paint()).observe(

@@ -254,6 +254,9 @@ test("read progress survives text scale, split resize and collapsed sections", a
 }) => {
   await boot(page);
   await page.locator("#section-0 .fold").click();
+  await expect(page.locator("#section-0")).not.toHaveAttribute(
+    "data-fold-animating",
+  );
   await page.locator("#reader").evaluate((el) => {
     const h = el.querySelector("#section-40");
     el.scrollTop +=

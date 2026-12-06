@@ -671,6 +671,7 @@ for (const opts of [
     await mountFolderTree(page, opts);
     // Fold to level 1 so top-level folders display page counts (e.g. "35 页").
     await page.locator("#outline-collapse").click({ modifiers: ["Shift"] });
+    await expect(page.locator("#content [data-fold-animating]")).toHaveCount(0);
     await expect(row(page, "数学分析笔记").locator(".ix-count")).toBeVisible();
     await expect(row(page, "数学分析笔记").locator(".ix-count")).toHaveText(
       "35 页",
@@ -732,6 +733,9 @@ for (const opts of [
         const target = item(page, title);
         if ((await target.getAttribute("aria-expanded")) !== "true") {
           await target.locator(":scope > .ix-row > .ix-twisty").click();
+          await expect(
+            page.locator("#content [data-fold-animating]"),
+          ).toHaveCount(0);
         }
       };
       await ensureExpanded("混合章节");
@@ -749,6 +753,9 @@ for (const opts of [
       const itemA = item(page, "数学分析笔记");
       if ((await itemA.getAttribute("aria-expanded")) === "true") {
         await itemA.locator(":scope > .ix-row > .ix-twisty").click();
+        await expect(
+          page.locator("#content [data-fold-animating]"),
+        ).toHaveCount(0);
       }
       // Hover a folder row to keep action controls visible while checking alignment.
       await row(page, "混合章节").hover();
@@ -832,6 +839,9 @@ for (const opts of [
       await item(page, "混合章节")
         .locator(":scope > .ix-row > .ix-twisty")
         .click();
+      await expect(page.locator("#content [data-fold-animating]")).toHaveCount(
+        0,
+      );
       await expect(row(page, "例题：上确界计算")).toBeVisible();
       const afterReopen = await measureAlignment(page);
       const reopenChildrenH = await item(page, "混合章节")
@@ -901,6 +911,7 @@ test("typography by level in a nested and a flat index, and equal folded level-1
     theme: "light",
   });
   await page.locator("#outline-collapse").click({ modifiers: ["Shift"] });
+  await expect(page.locator("#content [data-fold-animating]")).toHaveCount(0);
   await expect(row(page, "数学分析笔记").locator(".ix-count")).toHaveText(
     "35 页",
   );
@@ -941,6 +952,7 @@ for (const theme of ["light", "dark"]) {
       width: 1280,
     });
     await page.locator("#outline-collapse").click({ modifiers: ["Shift"] });
+    await expect(page.locator("#content [data-fold-animating]")).toHaveCount(0);
     await expect(row(page, "数学分析笔记").locator(".ix-count")).toBeVisible();
     await page.mouse.move(10, 10);
     await page.screenshot({

@@ -337,6 +337,9 @@ test("a folder without an index is asked first, never given one silently", async
 }) => {
   await setup(page);
   await tree(page).getByText("Box", { exact: true }).click();
+  await expect(
+    tree(page).locator('details.folder[data-name="Box"]'),
+  ).not.toHaveAttribute("data-fold-animating");
   await expect(row(page, "b.md")).toBeVisible();
   // Drag to reorder: the question; cancelled, nothing is written.
   await row(page, "b.md").dragTo(row(page, "a.md"), {

@@ -600,11 +600,13 @@ for (const deviceScaleFactor of [1, 1.25, 2]) {
       await fold.click();
       await expect(fold).toHaveAttribute("aria-expanded", "false");
       const collapsedRail = page.locator("#content .section-rail").first();
-      expect(
-        await collapsedRail.evaluate(
-          (el) => getComputedStyle(el, "::before").height,
-        ),
-      ).toBe("12px");
+      await expect
+        .poll(() =>
+          collapsedRail.evaluate(
+            (el) => getComputedStyle(el, "::before").height,
+          ),
+        )
+        .toBe("12px");
       await page.screenshot({
         path: `.local/chapter-marker-${deviceScaleFactor}-collapsed.png`,
       });

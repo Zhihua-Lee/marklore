@@ -263,6 +263,7 @@ export const cases = {
         fold.getAttribute("aria-expanded") === "true",
         "fold cannot expand",
       );
+      await until(() => pre.clientHeight >= pre.scrollHeight - 1);
       check(
         pre.clientHeight >= pre.scrollHeight - 1,
         "expanded code still clipped",

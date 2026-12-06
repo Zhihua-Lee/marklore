@@ -853,6 +853,9 @@ test("standalone anchors have zero height/gap and match Read and Edit within 0.5
   for (const readingStyle of ["standard", "relaxed", "compact"]) {
     for (const columnWidth of ["window", "measure", "fixed"]) {
       await page.locator("#weight").click();
+      await page
+        .locator('.settings-nav button[data-section="settings-reading"]')
+        .click();
       await page.locator("#reading-style").selectOption(readingStyle);
       await page.locator("#column-width").selectOption(columnWidth);
       await page.locator("#appearance-close").click();

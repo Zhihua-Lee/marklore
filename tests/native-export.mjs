@@ -59,7 +59,7 @@ try {
   await command("read");
   await page.getByRole("button", { name: "设置", exact: true }).click();
   await page
-    .locator('.settings-nav button[data-section="settings-tables"]')
+    .locator('.settings-nav button[data-section="settings-reading"]')
     .click();
   await page.getByRole("combobox", { name: "表格风格" }).selectOption("grid");
   await page.getByRole("combobox", { name: "表格宽度" }).selectOption("full");
@@ -117,7 +117,7 @@ try {
   // Turned off in Settings: no list.
   await page.getByRole("button", { name: "设置", exact: true }).click();
   await page
-    .locator('.settings-nav button[data-section="settings-export"]')
+    .locator('.settings-nav button[data-section="settings-reading"]')
     .click();
   await page.getByRole("checkbox", { name: "HTML 附带目录" }).uncheck();
   await page.getByRole("button", { name: "关闭设置" }).click();
@@ -132,7 +132,7 @@ try {
   assert.ok(plain.includes("UNSAVED DRAFT INCLUDED"));
   await page.getByRole("button", { name: "设置", exact: true }).click();
   await page
-    .locator('.settings-nav button[data-section="settings-export"]')
+    .locator('.settings-nav button[data-section="settings-reading"]')
     .click();
   await page.getByRole("checkbox", { name: "HTML 附带目录" }).check();
   await page.getByRole("button", { name: "关闭设置" }).click();

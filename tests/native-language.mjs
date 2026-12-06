@@ -46,7 +46,7 @@ try {
   ]) {
     await page.locator("#weight").click();
     await page
-      .locator('.settings-nav button[data-section="settings-theme"]')
+      .locator('.settings-nav button[data-section="settings-appearance"]')
       .click();
     await page.locator("#interface-language").selectOption(choice);
     await page.waitForFunction(

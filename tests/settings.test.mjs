@@ -1,6 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { defaultSettings, normalizeSettings } from "../src/settings.js";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  DURABLE_SETTINGS,
+  defaultSettings,
+  normalizeSettings,
+} from "../src/settings.js";
+import {
+  DESKTOP_PREFERENCES,
+  normalizeDesktopPreferences,
+} from "../desktop/settings-schema.mjs";
 
 test("defaults are fresh objects so tab groups are never shared", () => {
   const first = defaultSettings(),
@@ -177,4 +188,167 @@ test("the former Literata default becomes the serif pairing", () => {
     normalizeSettings({ typeface: "literata", typographyVersion: 1 }).typeface,
     "serif",
   );
+});
+
+test("every stored setting key round-trips and maps to one of the 6 settings pages", () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const appearanceSrc = fs.readFileSync(
+    path.join(root, "src/appearance.js"),
+    "utf8",
+  );
+  const fontSrc = fs.readFileSync(
+    path.join(root, "src/font-settings.js"),
+    "utf8",
+  );
+  const aiSrc = fs.readFileSync(path.join(root, "src/ai-settings.js"), "utf8");
+  const desktopSrc = fs.readFileSync(
+    path.join(root, "src/desktop-settings.js"),
+    "utf8",
+  );
+
+  // Non-default valid values for every DURABLE_SETTINGS key + an unknown future key.
+  const custom = {
+    zoom: 120,
+    previewZoom: 90,
+    theme: "dark",
+    sidebar: false,
+    split: 62,
+    weight: 500,
+    navigationSize: 13,
+    tabSize: 12,
+    typeface: "system",
+    readingCjk: "SimSun",
+    readingLatin: "Georgia",
+    uiFont: "system",
+    uiFamily: "Segoe UI",
+    codeFont: "system",
+    codeFamily: "Consolas",
+    readingStyle: "compact",
+    columnWidth: "measure",
+    wide: true,
+    tableStyle: "grid",
+    tableWidth: "full",
+    tabGroups: [{ id: "g1", name: "Group", collapsed: true }],
+    navigationScope: "current",
+    showHistoryButtons: true,
+    showBreadcrumb: false,
+    smoothScroll: "touchpad",
+    linkPreview: "ctrl",
+    indexExcerpt: "hover",
+    sidebarWidth: 280,
+    readingFormat: true,
+    editSplit: true,
+    richEdit: false,
+    typeMarkdown: false,
+    newNoteProperties: true,
+    propertyTemplate: "title: {title}\ntags: [work]",
+    stampModified: true,
+    cjkEmphasis: true,
+    groupCounts: true,
+    exportToc: false,
+    outlineAnchors: "all",
+    language: "en",
+    outline: false,
+    librarySide: "right",
+    outlineSide: "left",
+    searchExclude: ["D:/Notes/out"],
+    aiLibraries: ["D:/Notes"],
+    typographyVersion: 1,
+    futureSetting: "kept",
+  };
+  const normalized = normalizeSettings(custom);
+  for (const key of DURABLE_SETTINGS) {
+    assert.ok(key in custom, `test fixture covers ${key}`);
+    assert.deepEqual(normalized[key], custom[key], `${key} round-trips`);
+  }
+  assert.equal(normalized.futureSetting, "kept");
+  assert.deepEqual(
+    normalizeDesktopPreferences({
+      closeToTray: true,
+      otherFormats: true,
+      checkUpdates: true,
+    }),
+    { closeToTray: true, otherFormats: true, checkUpdates: true },
+  );
+
+  // Verify exact 6-page order and that every settings-dialog stored key lives in a page.
+  const pageIds = [
+    ...appearanceSrc.matchAll(/\["(settings-[^"]+)",\s*t\(/g),
+  ].map((m) => m[1]);
+  assert.deepEqual(pageIds, [
+    "settings-appearance",
+    "settings-reading",
+    "settings-editing",
+    "settings-navigation",
+    "settings-ai",
+    "settings-system",
+  ]);
+  const fullMarkup = [appearanceSrc, fontSrc, aiSrc, desktopSrc].join("\n");
+  const controlForKey = {
+    theme: "color-theme",
+    language: "interface-language",
+    uiFont: "ui-font",
+    sidebar: "library-placement",
+    librarySide: "library-placement",
+    outline: "outline-placement",
+    outlineSide: "outline-placement",
+    navigationSize: "navigation-size",
+    tabSize: "tab-size",
+    groupCounts: "group-counts",
+    textRendering: "text-rendering",
+    typeface: "typeface",
+    zoom: "zoom-reset",
+    weight: "text-weight",
+    readingStyle: "reading-style",
+    columnWidth: "column-width",
+    codeFont: "code-font",
+    tableStyle: "table-style",
+    tableWidth: "table-width",
+    readingFormat: "reading-format",
+    linkPreview: "link-preview-mode",
+    smoothScroll: "smooth-scroll",
+    exportToc: "export-toc",
+    cjkEmphasis: "cjk-emphasis",
+    richEdit: "rich-edit",
+    typeMarkdown: "literal-typing",
+    editSplit: "edit-split",
+    newNoteProperties: "new-note-properties",
+    propertyTemplate: "property-template",
+    stampModified: "stamp-modified",
+    searchExclude: "excluded-folders",
+    indexExcerpt: "index-excerpt",
+    outlineAnchors: "outline-anchors",
+    showBreadcrumb: "show-breadcrumb",
+    navigationScope: "navigation-scope",
+    showHistoryButtons: "history-buttons",
+    aiLibraries: "ai-libraries",
+    closeToTray: "close-to-tray",
+    otherFormats: "other-formats",
+    checkUpdates: "check-updates",
+  };
+  const nonDialogKeys = new Set([
+    "previewZoom", // link-preview zoom control
+    "split", // drag separator between editor and preview
+    "wide", // toolbar wide-column toggle
+    "tabGroups", // tab bar state
+    "sidebarWidth", // draggable sidebar edge
+    "typographyVersion", // migration marker
+    "readingCjk", // system family stored by #typeface
+    "readingLatin", // Latin family stored by #typeface
+    "uiFamily", // system family stored by #ui-font
+    "codeFamily", // system family stored by #code-font
+  ]);
+  for (const key of [
+    ...DURABLE_SETTINGS,
+    ...DESKTOP_PREFERENCES,
+    "textRendering",
+  ]) {
+    if (nonDialogKeys.has(key)) continue;
+    const id = controlForKey[key];
+    assert.ok(id, `stored key ${key} has a control mapping`);
+    assert.ok(
+      fullMarkup.includes(`id="${id}"`) || fullMarkup.includes(`"${id}"`),
+      `control #${id} for ${key} exists in settings markup`,
+    );
+  }
 });

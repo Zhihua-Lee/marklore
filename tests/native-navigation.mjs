@@ -134,9 +134,7 @@ try {
   await page
     .locator('.settings-nav button[data-section="settings-navigation"]')
     .click();
-  await page
-    .getByRole("combobox", { name: "前进 / 后退按钮" })
-    .selectOption("visible");
+  await page.getByRole("checkbox", { name: "前进 / 后退按钮" }).check();
   await page.getByRole("button", { name: "关闭设置" }).click();
   await expect(page.locator(".history-controls")).toBeVisible();
   await fs.mkdir(path.join(root, ".local"), { recursive: true });

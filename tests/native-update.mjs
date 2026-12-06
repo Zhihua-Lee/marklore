@@ -191,7 +191,7 @@ async function update(kind, version) {
   const { index } = await page.evaluate(() => window.folio.desktopStatus());
   step(`running with the ${index} index`);
   await page.locator("#weight").click();
-  await page.locator('.settings-nav [data-section="desktop-settings"]').click();
+  await page.locator('.settings-nav [data-section="settings-system"]').click();
   const action = page.locator("#update-action"),
     status = page.locator("#update-status");
   await action.waitFor({ state: "visible" });

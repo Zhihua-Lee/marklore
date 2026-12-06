@@ -71,7 +71,7 @@ async function toggle({ app, page }) {
     );
   });
   await page.locator("#weight").click();
-  await page.locator('.settings-nav [data-section="desktop-settings"]').click();
+  await page.locator('.settings-nav [data-section="settings-system"]').click();
   await page.locator("#portable-mode").waitFor({ state: "visible" });
   await page.locator("#portable-mode").click();
   await exited.catch(async (error) => {

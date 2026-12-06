@@ -201,7 +201,7 @@ test("panels stack, swap, hide and restore their saved locations", async ({
   page,
 }) => {
   await boot(page);
-  await appearance(page, "settings-layout");
+  await appearance(page, "settings-appearance");
   await page.locator("#outline-placement").selectOption("left");
   await expect(page.locator("#sidebar")).toHaveAttribute(
     "data-stacked",
@@ -522,7 +522,7 @@ test("theme and layout retain article nodes and semantic reading position", asyn
             32,
         ),
       );
-  await appearance(page, "settings-theme");
+  await appearance(page, "settings-appearance");
   await page.locator("#color-theme").selectOption("dark");
   await closeAppearance(page);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
@@ -551,7 +551,7 @@ test("theme and layout retain article nodes and semantic reading position", asyn
   await page.getByRole("button", { name: "切换本文目录" }).click();
   await expect(page.locator("#right-sidebar")).toBeHidden();
   await expect.poll(delta).toBeLessThan(100);
-  await appearance(page, "settings-layout");
+  await appearance(page, "settings-appearance");
   await page.locator("#library-placement").selectOption("right");
   await closeAppearance(page);
   await expect(page.locator("#right-sidebar > #library-panel")).toBeVisible();
@@ -568,7 +568,8 @@ test("text antialiasing row appears only in desktop builds and yahei HTML export
 }) => {
   // Without textRendering API (browser build), the control stays hidden.
   await boot(page);
-  await appearance(page, "settings-theme");
+  await appearance(page, "settings-appearance");
+  await expect(page.locator("#appearance-advanced-group")).toBeHidden();
   await expect(page.locator("#text-rendering")).toBeHidden();
   await page.locator("#settings-search").fill("抗锯齿");
   await expect(page.locator("#settings-search-results")).toContainText(
@@ -661,7 +662,8 @@ test("text antialiasing row appears only in desktop builds and yahei HTML export
     });
   });
   await page.goto("/");
-  await appearance(page, "settings-theme");
+  await appearance(page, "settings-appearance");
+  await page.locator("#appearance-advanced-group summary").click();
   await expect(page.locator("#text-rendering")).toBeVisible();
   await expect(page.locator("#text-rendering")).toHaveValue("auto");
   await expect(page.locator("#text-rendering-note")).toContainText("彩色");

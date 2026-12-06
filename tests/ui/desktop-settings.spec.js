@@ -42,7 +42,7 @@ async function boot(page, state = {}) {
       formatsChanged: () => m.actions.push({ formatsChanged: true }),
     });
   }, state);
-  await openSettingsPage(page, "desktop-settings");
+  await openSettingsPage(page, "settings-system");
   await expect(page.locator("#association-status")).not.toHaveText("");
 }
 

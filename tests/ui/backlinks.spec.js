@@ -166,7 +166,7 @@ test("outline: anchored blocks and counts by setting", async ({ page }) => {
 
   await page.getByRole("button", { name: "设置", exact: true }).click();
   await page
-    .locator('.settings-nav button[data-section="settings-layout"]')
+    .locator('.settings-nav button[data-section="settings-navigation"]')
     .click();
   const choice = page.getByRole("combobox", { name: "目录中的引用点" });
   await expect(choice).toHaveValue("referenced");

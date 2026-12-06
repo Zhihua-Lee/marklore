@@ -123,7 +123,7 @@ try {
   const status = await page.evaluate(() => window.folio.desktopStatus());
   assert.equal(status.index, expected);
   await page.locator("#weight").click();
-  await page.locator('.settings-nav [data-section="desktop-settings"]').click();
+  await page.locator('.settings-nav [data-section="settings-system"]').click();
   await page
     .locator("#desktop-index", {
       hasText: expected === "native" ? "原生索引" : "JavaScript 索引",

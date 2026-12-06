@@ -77,7 +77,13 @@ async function appearance(page, name, value) {
   await page
     .locator('.settings-nav button[data-section="settings-navigation"]')
     .click();
-  await page.getByRole("combobox", { name, exact: true }).selectOption(value);
+  if (typeof value === "boolean") {
+    const box = page.getByRole("checkbox", { name, exact: true });
+    if (value) await box.check();
+    else await box.uncheck();
+  } else {
+    await page.getByRole("combobox", { name, exact: true }).selectOption(value);
+  }
   await page.getByRole("button", { name: "关闭设置" }).click();
 }
 async function createGroup(page, tab, name) {
@@ -126,7 +132,7 @@ test("mouse/keyboard history restores linked reading locations without closing o
   await expect(selected(page)).toHaveText("B.md");
   await expect(page.getByRole("tab")).toHaveCount(4);
   await page.getByRole("tab", { name: "D.md", exact: true }).click();
-  await appearance(page, "前进 / 后退按钮", "visible");
+  await appearance(page, "前进 / 后退按钮", true);
   await expect(
     page.getByRole("button", { name: "前进", exact: true }),
   ).toBeDisabled();
@@ -150,13 +156,13 @@ test("current-note scope, closed tabs, edit drafts and dual hardware events are 
   await page.getByRole("tab", { name: "B.md", exact: true }).click();
   await page.getByRole("tab", { name: "A.md", exact: true }).click();
   await section(page, 20);
-  await appearance(page, "导航范围", "current");
+  await appearance(page, "前进 / 后退范围", "current");
   await page.keyboard.press("Alt+ArrowLeft");
   await expect(selected(page)).toHaveText("A.md");
   await expect
     .poll(async () => Math.abs((await scroll(page)) - first))
     .toBeLessThan(5);
-  await appearance(page, "导航范围", "all");
+  await appearance(page, "前进 / 后退范围", "all");
   await page.getByRole("tab", { name: "B.md", exact: true }).click();
   await page.getByRole("button", { name: "编辑", exact: true }).click();
   await page.locator("#editor .cm-content").click();
@@ -272,7 +278,7 @@ test("dragging into/out of groups, whole-group reordering and escape work at nar
   const order = await page.getByRole("tab").allTextContents();
   await drag(group, page.getByRole("tab", { name: "C.md", exact: true }), true);
   expect(await page.getByRole("tab").allTextContents()).toEqual(order);
-  await appearance(page, "前进 / 后退按钮", "visible");
+  await appearance(page, "前进 / 后退按钮", true);
   await page.setViewportSize({ width: 600, height: 800 });
   await group.scrollIntoViewIfNeeded();
   expect(

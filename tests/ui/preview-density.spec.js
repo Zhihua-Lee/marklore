@@ -226,6 +226,9 @@ test("dense tree/outline/code heights and one clipped line for long note names",
   expect(density.codeHeaderHeight).toBeLessThanOrEqual(37);
 
   await page.locator("#weight").click();
+  await page
+    .locator('.settings-nav button[data-section="settings-reading"]')
+    .click();
   await page.locator("#reading-style").selectOption("compact");
   await page.locator("#appearance-close").click();
   const compactCodeHeight = await page

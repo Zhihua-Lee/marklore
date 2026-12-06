@@ -155,6 +155,10 @@ test("bold closed after punctuation before Chinese text, per the setting", async
   await page.keyboard.press("Control+1");
   await expect(page.locator("#content strong")).toHaveCount(0);
   await page.getByRole("button", { name: "设置", exact: true }).click();
+  await page
+    .locator('.settings-nav button[data-section="settings-reading"]')
+    .click();
+  await page.locator("#reading-advanced-group summary").click();
   await page.locator("#cjk-emphasis").check();
   await page.getByRole("button", { name: "关闭设置" }).click();
   await expect(page.locator("#content strong")).toHaveText("定义：");

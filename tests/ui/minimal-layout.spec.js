@@ -65,7 +65,7 @@ async function boot(page, text = typographyText, folder = false, settings) {
   await expect(page.locator("#content h1, #content h2").first()).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
-async function openAppearance(page, section) {
+async function openAppearance(page, section = "settings-reading") {
   await page.locator("#weight").click();
   await expect(page.locator("#appearance")).toBeVisible();
   if (section) {
@@ -93,7 +93,7 @@ test("current folder follows the note, navigation typography persists and reopen
   await page.locator("#sidebar-toggle").click();
   await expect(file).toBeVisible();
   expect(await page.evaluate(() => window.mock.listCalls)).toBe(initial);
-  await openAppearance(page, "settings-layout");
+  await openAppearance(page, "settings-appearance");
   await page.locator("#navigation-size").selectOption("11");
   await page.locator("#tab-size").selectOption("10");
   await closeAppearance(page);
@@ -679,7 +679,7 @@ test("reset default typography restores defaults while preserving zoom-changed o
   await page.locator("#column-width").selectOption("window");
   for (let i = 0; i < 3; i++) await page.locator("#zoom-out").click();
   await page
-    .locator('.settings-nav button[data-section="settings-export"]')
+    .locator('.settings-nav button[data-section="settings-reading"]')
     .click();
   await page.locator("#export-toc").uncheck();
   await expect
@@ -702,7 +702,7 @@ test("reset default typography restores defaults while preserving zoom-changed o
   await expect(page.locator("#column-width")).toHaveValue("fixed");
   await expect(page.locator("#zoom-reset")).toHaveText("100%");
   await page
-    .locator('.settings-nav button[data-section="settings-export"]')
+    .locator('.settings-nav button[data-section="settings-reading"]')
     .click();
   await expect(page.locator("#export-toc")).not.toBeChecked();
   await closeAppearance(page);
@@ -765,7 +765,7 @@ test("panel toggles follow the panel side and remain reachable when panels are h
   await expect(
     page.locator("#panel-controls-right #outline-toggle"),
   ).toBeVisible();
-  await openAppearance(page, "settings-layout");
+  await openAppearance(page, "settings-appearance");
   await page.locator("#library-placement").selectOption("right");
   await page.locator("#outline-placement").selectOption("left");
   await closeAppearance(page);
@@ -924,7 +924,7 @@ test("settings keep zoom while the adjacent theme button is directly accessible"
   await page.locator("#zoom-reset").click();
   await expect(page.locator("#zoom-reset")).toHaveText("100%");
   await page
-    .locator('.settings-nav button[data-section="settings-theme"]')
+    .locator('.settings-nav button[data-section="settings-appearance"]')
     .click();
   await page.locator("#color-theme").selectOption("dark");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");

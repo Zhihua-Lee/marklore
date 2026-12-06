@@ -85,7 +85,7 @@ try {
   assert.match(await page.locator("#content h1").innerText(), /Background$/);
   await page.locator("#weight").click();
   await page
-    .locator('.settings-nav button[data-section="desktop-settings"]')
+    .locator('.settings-nav button[data-section="settings-system"]')
     .click();
   await expect(page.locator("#association-status")).not.toHaveText("");
   await page.locator("#close-to-tray").check();

@@ -152,6 +152,10 @@ try {
 
   // Settings → Reading: every downloadable face listed, none on disk.
   await page.evaluate(() => document.getElementById("weight").click());
+  await page
+    .locator('.settings-nav button[data-section="settings-reading"]')
+    .click();
+  await page.locator("#font-packs-group summary").click();
   await page.locator("#font-packs li").first().waitFor();
   const initial = await page.evaluate(() =>
     [...document.querySelectorAll("#font-packs li")].map((li) => [

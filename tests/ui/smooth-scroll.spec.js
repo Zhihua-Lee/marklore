@@ -174,7 +174,7 @@ test("off registers no blocking wheel listener and keeps the native scrollbar", 
   // Switching in Aa takes effect at once and back again.
   await page.locator("#weight").click();
   await page
-    .locator('.settings-nav button[data-section="settings-navigation"]')
+    .locator('.settings-nav button[data-section="settings-reading"]')
     .click();
   await page.locator("#smooth-scroll").selectOption("all");
   expect(await wheel(page, { deltaY: 10 })).toBe(true);

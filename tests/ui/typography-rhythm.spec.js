@@ -322,6 +322,9 @@ test("readingStyle modes (standard, relaxed, compact) match spec rhythm, Read ==
 
   // Non-serif typefaces under standard use 1.8 body line height.
   await page.locator("#weight").click();
+  await page
+    .locator('.settings-nav button[data-section="settings-reading"]')
+    .click();
   await expect(
     page.locator("#settings-reading .setting:has(#reading-style) small"),
   ).toContainText("只改行高、段距和标题大小；栏宽在下面单独设置");
@@ -339,6 +342,9 @@ test("readingStyle modes (standard, relaxed, compact) match spec rhythm, Read ==
 
   // Switch back to the serif pairing and test "relaxed" (1.85 / 1.65 / x1.15 margins).
   await page.locator("#weight").click();
+  await page
+    .locator('.settings-nav button[data-section="settings-reading"]')
+    .click();
   await page.locator("#typeface").selectOption("serif");
   await page.locator("#reading-style").selectOption("relaxed");
   await page.locator("#appearance-close").click();
@@ -372,6 +378,9 @@ test("readingStyle modes (standard, relaxed, compact) match spec rhythm, Read ==
 
   // Test "compact" = next-test-18 (4-token rhythm, 1.7 / 1.5, 1.6..0.94 headings).
   await page.locator("#weight").click();
+  await page
+    .locator('.settings-nav button[data-section="settings-reading"]')
+    .click();
   await page.locator("#reading-style").selectOption("compact");
   await page.locator("#appearance-close").click();
   const cmp = await measureReadRhythm();
@@ -407,6 +416,9 @@ test("readingStyle modes (standard, relaxed, compact) match spec rhythm, Read ==
   });
   for (const style of ["relaxed", "standard", "compact"]) {
     await page.locator("#weight").click();
+    await page
+      .locator('.settings-nav button[data-section="settings-reading"]')
+      .click();
     await page.locator("#reading-style").selectOption(style);
     await page.locator("#appearance-close").click();
     await page.locator("#app-menu-toggle").click();
@@ -503,6 +515,9 @@ test("fluid note size and columnWidth options (window, measure, fixed, wide) mat
     ["fixed", 680],
   ]) {
     await page.locator("#weight").click();
+    await page
+      .locator('.settings-nav button[data-section="settings-reading"]')
+      .click();
     await page.locator("#column-width").selectOption(cw);
     await page.locator("#appearance-close").click();
     await page.keyboard.press("Control+1");
@@ -744,6 +759,9 @@ test("variable reading weights 300-550 and the typo lab gate", async ({
     // Weight-note: the serif pairing says Chinese is set heavier; empty on the
     // built-in sans; visible on static system stacks.
     await page.locator("#weight").click();
+    await page
+      .locator('.settings-nav button[data-section="settings-reading"]')
+      .click();
     await expect(page.locator("#weight-note")).toHaveText(
       "宋体笔画较细，中文比所选浓度重 100，与西文一致",
     );
@@ -763,6 +781,9 @@ test("variable reading weights 300-550 and the typo lab gate", async ({
     const masses = [];
     for (const w of ["300", "350", "450", "550"]) {
       await page.locator("#weight").click();
+      await page
+        .locator('.settings-nav button[data-section="settings-reading"]')
+        .click();
       await page.locator("#text-weight").selectOption(w);
       await page.locator("#appearance-close").click();
       await page.evaluate(() => document.fonts.ready);
@@ -798,6 +819,9 @@ test("variable reading weights 300-550 and the typo lab gate", async ({
 
     if (dpr === 1) {
       await page.locator("#weight").click();
+      await page
+        .locator('.settings-nav button[data-section="settings-reading"]')
+        .click();
       await page.locator("#text-weight").selectOption("auto");
       await page.locator("#appearance-close").click();
       await page.locator("#theme").click();
@@ -867,6 +891,9 @@ test("build-gated typography comparison lab toggles Read and Edit live when enab
 
   // Settings only opens the panel; it floats beside the note, Settings closed.
   await page.locator("#weight").click();
+  await page
+    .locator('.settings-nav button[data-section="settings-reading"]')
+    .click();
   await expect(page.locator("#typo-lab")).toBeHidden();
   await page.locator("#typo-lab-open").click();
   await expect(page.locator("#appearance")).not.toHaveAttribute("open", "");

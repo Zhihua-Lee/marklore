@@ -107,7 +107,7 @@ test("an English system gets an English interface", async ({ page }) => {
   await expect(page.locator("#appearance-title")).toHaveText("Settings");
   expect(await chineseInChrome(page, "#appearance")).toEqual([]);
   await page
-    .locator('.settings-nav button[data-section="settings-theme"]')
+    .locator('.settings-nav button[data-section="settings-appearance"]')
     .click();
   expect(await chineseInChrome(page, "#appearance")).toEqual([]);
   // Language names are shown in their own language.
@@ -129,7 +129,7 @@ test("choosing Chinese in Aa reloads the interface in Chinese", async ({
   await expect(page.locator('.modes [data-mode="read"]')).toHaveText("Read");
   await page.locator("#weight").click();
   await page
-    .locator('.settings-nav button[data-section="settings-theme"]')
+    .locator('.settings-nav button[data-section="settings-appearance"]')
     .click();
   await Promise.all([
     page.waitForEvent("load"),

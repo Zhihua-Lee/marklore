@@ -155,6 +155,9 @@ test("fold arrows and 50–200% text sizing", async ({ page }) => {
   await fold.click();
   await expect(fold).toHaveText("▾");
   await page.locator("#weight").click();
+  await page
+    .locator('.settings-nav button[data-section="settings-reading"]')
+    .click();
   for (let i = 0; i < 10; i++)
     await page.getByRole("button", { name: "缩小字号" }).click();
   await expect(page.locator("#zoom-reset")).toHaveText("50%");
@@ -257,6 +260,9 @@ test("read progress survives text scale, split resize and collapsed sections", a
       h.getBoundingClientRect().top - el.getBoundingClientRect().top - 32;
   });
   await page.locator("#weight").click();
+  await page
+    .locator('.settings-nav button[data-section="settings-reading"]')
+    .click();
   await page.getByRole("button", { name: "放大字号" }).click();
   await page.locator("#appearance-close").click();
   await page.waitForTimeout(150);

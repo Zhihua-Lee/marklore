@@ -176,3 +176,37 @@ test("search results include leading H1 title for unexpanded subfolders and omit
   assert.equal(idx.title, null);
   await fs.rm(root, { recursive: true, force: true });
 });
+
+test("nested sections join parent and child with › and omit leading H1", () => {
+  const n = note(
+    "nest.md",
+    [
+      "# Title",
+      "",
+      "top match",
+      "",
+      "## Part 1",
+      "",
+      "first match",
+      "",
+      "## Part 2",
+      "",
+      "### Part 2.1",
+      "",
+      "deep match",
+      "",
+      "### Part 2.2",
+      "",
+      "sibling match",
+      "",
+      "## Part 3",
+      "",
+      "reset match",
+    ].join("\n"),
+  );
+  const { results } = searchNotes([n], "match", { maxHits: 20 });
+  assert.deepEqual(
+    results[0].hits.map((h) => h.section),
+    ["Title", "Part 1", "Part 2 › Part 2.1", "Part 2 › Part 2.2", "Part 3"],
+  );
+});

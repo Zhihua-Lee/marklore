@@ -63,6 +63,24 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+#tree .text-hit.under-heading {
+  padding-left: 28px;
+}
+#tree .text-hit-more {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  padding: 2px 8px 3px 16px;
+  text-align: left;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 400;
+  color: var(--muted);
+}
+#tree .text-hit-more:hover {
+  color: var(--ink);
+}
 #tree .text-hit-section {
   display: block;
   margin-top: 2px;

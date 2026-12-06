@@ -1551,8 +1551,8 @@ else {
       api("searchText", (query) => {
         if (typeof query !== "string" || query.length > 200)
           throw Error(t("无效搜索"));
-        // One hit more than listed: the title's line is left out there.
-        return linkIndex.search(query, { maxHits: 4 });
+        // Return up to 50 hits per note so "+N more" can reveal them in place.
+        return linkIndex.search(query, { maxHits: 50 });
       });
       // Open a note found by searchText; only notes in the library index.
       api("openFromLibrary", (p) => {

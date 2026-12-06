@@ -1255,6 +1255,15 @@ export function createLibrary({
     if (count) count.before(span);
     else titleBtn.append(span);
   }
+  const expandedHits = new Set();
+  const collapseCallbacks = new Map();
+  function collapseExpandedHits() {
+    if (!expandedHits.size) return false;
+    const keys = [...expandedHits];
+    expandedHits.clear();
+    for (const key of keys) collapseCallbacks.get(key)?.();
+    return true;
+  }
   // One result: the note's name as the tree shows it (its title, else its
   // file name without ".md"; words marked), how many hits, and its best
   // hits. The title's own line is left out when body hits remain, and a
@@ -1271,6 +1280,7 @@ export function createLibrary({
       indexedTitle ||
       noteTitles.get(titleKey(path)) ||
       name.replace(/\.(md|markdown)$/i, "");
+    const noteKey = titleKey(path);
     const item = element("div", "text-note");
     const title = element("button", "text-note-name");
     title.title = path;
@@ -1285,36 +1295,89 @@ export function createLibrary({
         .map(([text]) => text)
         .join("")
         .trim();
-    let named = shown;
     const dropH1 =
       hits.length > 1 && hits[0].heading && plain(hits[0]) === shown;
-    hits = dropH1 ? hits.slice(1) : hits;
-    title.onclick = run(() => open(hits[0] || null));
-    for (const hit of hits.slice(0, SHOWN_HITS)) {
-      const b = element("button", "text-hit");
-      b.title = t("第 {line} 行", { line: hit.line });
-      if (hit.heading) named = plain(hit);
-      else if (hit.section && hit.section !== named) {
-        b.append(element("span", "text-hit-section", hit.section));
-        named = hit.section;
-      }
-      const line = element(
-        "span",
-        hit.heading ? "text-hit-line heading" : "text-hit-line",
-      );
-      for (const [text, mark] of hit.snippet)
-        line.append(
-          mark ? element("mark", "", text) : document.createTextNode(text),
+    const allHits = dropH1 ? hits.slice(1) : hits;
+    const body = document.createElement("div");
+    body.className = "text-note-hits";
+    item.append(body);
+    const renderBody = (localTypeset, { focusFirstNew = false } = {}) => {
+      const wasInside = body.contains(document.activeElement);
+      body.replaceChildren();
+      const isExpanded =
+        allHits.length > SHOWN_HITS && expandedHits.has(noteKey);
+      const visible = isExpanded ? allHits : allHits.slice(0, SHOWN_HITS);
+      let named = shown;
+      let underHeading = false;
+      for (const hit of visible) {
+        const b = element("button", "text-hit");
+        b.title = t("第 {line} 行", { line: hit.line });
+        if (hit.heading) {
+          named = plain(hit);
+          underHeading = true;
+        } else {
+          const alreadyNamed =
+            !hit.section ||
+            hit.section === named ||
+            hit.section.endsWith(` › ${named}`);
+          if (!alreadyNamed) {
+            b.append(element("span", "text-hit-section", `§ ${hit.section}`));
+            named = hit.section;
+            underHeading = false;
+          }
+          if (underHeading) b.classList.add("under-heading");
+        }
+        const line = element(
+          "span",
+          hit.heading ? "text-hit-line heading" : "text-hit-line",
         );
-      // Formulas are typeset once KaTeX is loaded; until then, as written.
-      if (mayContainMath(hit.snippet.map(([text]) => text).join(""))) {
-        line.dataset.markdown = snippetMarkdown(hit.snippet);
-        typeset.push(line);
+        for (const [text, mark] of hit.snippet)
+          line.append(
+            mark ? element("mark", "", text) : document.createTextNode(text),
+          );
+        // Formulas are typeset once KaTeX is loaded; until then, as written.
+        if (mayContainMath(hit.snippet.map(([text]) => text).join(""))) {
+          line.dataset.markdown = snippetMarkdown(hit.snippet);
+          localTypeset.push(line);
+        }
+        b.append(line);
+        b.onclick = run(() => open(hit));
+        body.append(b);
       }
-      b.append(line);
-      b.onclick = run(() => open(hit));
-      item.append(b);
-    }
+      if (!isExpanded && allHits.length > SHOWN_HITS) {
+        const more = element(
+          "button",
+          "text-hit-more",
+          t("+{count} 更多", { count: allHits.length - SHOWN_HITS }),
+        );
+        more.type = "button";
+        more.onclick = () => {
+          expandedHits.add(noteKey);
+          const extraMath = [];
+          renderBody(extraMath, { focusFirstNew: true });
+          typesetLater(extraMath);
+        };
+        body.append(more);
+      }
+      if (focusFirstNew) {
+        const hitButtons = body.querySelectorAll(".text-hit");
+        hitButtons[SHOWN_HITS]?.focus();
+      } else if (wasInside && !body.contains(document.activeElement)) {
+        title.focus();
+      }
+    };
+    collapseCallbacks.set(noteKey, () => {
+      if (!item.isConnected) return;
+      renderBody([]);
+    });
+    title.onclick = run(() => {
+      if (expandedHits.delete(noteKey)) {
+        renderBody([]);
+        return;
+      }
+      return open(allHits[0] || null);
+    });
+    renderBody(typeset);
     return item;
   }
   function typesetLater(lines) {
@@ -1349,6 +1412,7 @@ export function createLibrary({
     const terms = found.terms.length ? found.terms : [q.toLowerCase()];
     const list = element("div", "search-results"),
       typeset = [];
+    collapseCallbacks.clear();
     const titleCounts = new Map();
     const rendered = [];
     for (const note of found.results) {
@@ -1453,6 +1517,7 @@ export function createLibrary({
   const filterBox = $("#file-filter");
   filterBox.oninput = (e) => {
     clearTimeout(searchTimer);
+    expandedHits.clear();
     const q = e.target.value.trim(),
       epoch = ++searchEpoch;
     if (!q) {
@@ -1469,6 +1534,11 @@ export function createLibrary({
   ];
   filterBox.addEventListener("keydown", (event) => {
     if (!filterBox.value.trim()) return;
+    if (event.key === "Escape" && collapseExpandedHits()) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     if (event.key === "ArrowDown") {
       event.preventDefault();
       resultButtons()[0]?.focus();
@@ -1478,6 +1548,11 @@ export function createLibrary({
     }
   });
   $("#tree").addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && collapseExpandedHits()) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     const buttons = resultButtons(),
       at = buttons.indexOf(document.activeElement);

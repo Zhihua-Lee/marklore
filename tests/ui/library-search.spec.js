@@ -130,7 +130,7 @@ test("one list of notes by name and text; a hit opens at its line, marked", asyn
   const hits = tree.locator(".text-hit");
   await expect(hits).toHaveCount(2);
   await expect(hits.first().locator("mark")).toHaveText("FFT");
-  await expect(hits.first().locator(".text-hit-section")).toHaveText("Intro");
+  await expect(hits.first().locator(".text-hit-section")).toHaveText("§ Intro");
   await expect(notes.nth(1).locator(".text-note-count")).toHaveText("2");
   await expect(tree.locator(".search-info")).toHaveText("共 2 篇笔记");
   // A formula in a line is typeset, the hit still marked.
@@ -399,4 +399,168 @@ test("duplicate shown titles show muted relative parent folder and keep title-on
   // Second Overview only matched its H1; must still show that matched line.
   await expect(notes.nth(1).locator(".text-hit")).toHaveCount(1);
   await expect(notes.nth(1).locator(".text-hit-line")).toHaveText("Overview");
+});
+
+test("hierarchy indent, nested section breadcrumbs, and +N more expansion with Esc and name-click collapse", async ({
+  page,
+}) => {
+  await installFolio(page);
+  await page.addInitScript(() => {
+    window.opened = [];
+    window.folio = folioTest.mock({
+      ready: async () => ({
+        incoming: [],
+        restored: [],
+        roots: [{ id: "root", name: "kb", path: "C:/kb" }],
+        settings: { sidebar: true },
+      }),
+      list: async () => [],
+      searchText: async () => ({
+        terms: ["target"],
+        total: 2,
+        results: [
+          {
+            path: "C:/kb/Alpha.md",
+            name: "Alpha.md",
+            title: "Alpha",
+            nameHit: false,
+            count: 2,
+            hits: [
+              {
+                line: 5,
+                column: 4,
+                section: "",
+                heading: true,
+                snippet: [
+                  ["Alpha ", false],
+                  ["target", true],
+                  [" Section", false],
+                ],
+              },
+              {
+                line: 7,
+                column: 1,
+                section: "Alpha target Section",
+                heading: false,
+                snippet: [
+                  ["Body under heading with ", false],
+                  ["target", true],
+                ],
+              },
+            ],
+          },
+          {
+            path: "C:/kb/ManyHits.md",
+            name: "ManyHits.md",
+            title: "Many Hits",
+            nameHit: false,
+            count: 5,
+            hits: [
+              {
+                line: 5,
+                column: 1,
+                section: "Part 1",
+                heading: false,
+                snippet: [
+                  ["target", true],
+                  [" hit 1", false],
+                ],
+              },
+              {
+                line: 7,
+                column: 1,
+                section: "Part 1",
+                heading: false,
+                snippet: [
+                  ["target", true],
+                  [" hit 2", false],
+                ],
+              },
+              {
+                line: 11,
+                column: 1,
+                section: "Part 2",
+                heading: false,
+                snippet: [
+                  ["target", true],
+                  [" hit 3", false],
+                ],
+              },
+              {
+                line: 15,
+                column: 1,
+                section: "Part 2 › Part 2.1",
+                heading: false,
+                snippet: [
+                  ["target", true],
+                  [" hit 4", false],
+                ],
+              },
+              {
+                line: 19,
+                column: 1,
+                section: "Part 3",
+                heading: false,
+                snippet: [
+                  ["target", true],
+                  [" hit 5", false],
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+      openFromLibrary: async (p) => {
+        window.opened.push(p);
+        return {
+          id: "m",
+          name: "ManyHits.md",
+          path: p,
+          text: "# Many Hits\n",
+          version: "1",
+        };
+      },
+    });
+  });
+  await page.goto("/");
+  await page.locator("#file-filter").fill("target");
+  const notes = page.locator("#tree .text-note");
+  await expect(notes).toHaveCount(2);
+
+  // Body hit under heading hit is indented 12px more (28px vs 16px).
+  const alphaHits = notes.nth(0).locator(".text-hit");
+  await expect(alphaHits.nth(1)).toHaveClass(/under-heading/);
+  const pads = await alphaHits.evaluateAll((els) =>
+    els.map((e) => parseFloat(getComputedStyle(e).paddingLeft)),
+  );
+  expect(pads[1] - pads[0]).toBe(12);
+
+  // ManyHits starts capped at 3 hits with "+2 更多".
+  const many = notes.nth(1);
+  await expect(many.locator(".text-hit")).toHaveCount(3);
+  const more = many.locator(".text-hit-more");
+  await expect(more).toHaveText("+2 更多");
+
+  // Click "+2 更多" expands in place and shows "§ Part 2 › Part 2.1".
+  await more.click();
+  await expect(many.locator(".text-hit")).toHaveCount(5);
+  await expect(more).toHaveCount(0);
+  await expect(
+    many.locator(".text-hit").nth(3).locator(".text-hit-section"),
+  ).toHaveText("§ Part 2 › Part 2.1");
+  expect(await page.evaluate(() => window.opened)).toEqual([]);
+
+  // Esc collapses expanded hits without clearing query.
+  await page.keyboard.press("Escape");
+  await expect(many.locator(".text-hit")).toHaveCount(3);
+  await expect(many.locator(".text-hit-more")).toHaveText("+2 更多");
+  await expect(page.locator("#file-filter")).toHaveValue("target");
+
+  // Re-expand then click note name to collapse without opening the note.
+  await many.locator(".text-hit-more").click();
+  await expect(many.locator(".text-hit")).toHaveCount(5);
+  await many.locator(".text-note-name").click();
+  await expect(many.locator(".text-hit")).toHaveCount(3);
+  await expect(many.locator(".text-hit-more")).toHaveText("+2 更多");
+  expect(await page.evaluate(() => window.opened)).toEqual([]);
 });

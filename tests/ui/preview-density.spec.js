@@ -26,7 +26,7 @@ test("link preview gives >= 75% content share, omits redundant local status, and
         ],
         roots: [],
         restored: [],
-        settings: { sidebar: false, outline: false },
+        settings: { sidebar: false, outline: false, typeface: "serif" },
       }),
       preview: async () => ({
         id: "other",

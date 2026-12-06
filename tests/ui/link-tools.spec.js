@@ -274,3 +274,106 @@ test("a note in the library copies a link to the whole note", async ({
     .poll(() => page.evaluate(() => window.mock.copied.at(-1)))
     .toBe("[Sampling theorem](file:///C:/kb/Sampling%20theorem.md)");
 });
+
+test("Edit mode context menu copies links to headings, anchored paragraphs, and adds anchors", async ({
+  page,
+}) => {
+  await installFolio(page);
+  await page.addInitScript((text) => {
+    window.mock = { copied: [], saved: [] };
+    window.folio = folioTest.mock({
+      ready: async () => ({
+        roots: [],
+        restored: [],
+        incoming: [
+          {
+            id: "n",
+            name: "Fourier.md",
+            path: "C:/kb/Fourier.md",
+            text,
+            version: "1",
+          },
+          {
+            id: "unsaved",
+            name: "Draft.md",
+            path: null,
+            text: "# Draft\n\nParagraph.\n",
+            version: "1",
+          },
+        ],
+        settings: { sidebar: false, richEdit: true },
+      }),
+      copyText: async (value) => {
+        window.mock.copied.push(value);
+      },
+      save: async (_id, text) => {
+        window.mock.saved.push(text);
+        return { version: "2" };
+      },
+    });
+  }, note);
+  await page.goto("/");
+  await page.getByRole("tab", { name: "Fourier.md", exact: true }).click();
+  await page.getByRole("button", { name: "编辑", exact: true }).click();
+  const rich = page.locator("#rich .ProseMirror");
+  await expect(rich.locator("h2")).toBeVisible();
+
+  await rich.locator("h2").click({ button: "right" });
+  const menu = page.locator(".rich-menu");
+  await expect(
+    menu.getByRole("menuitem", { name: "复制指向这里的链接" }),
+  ).toBeEnabled();
+  await expect(menu.getByRole("menuitem", { name: "插入图片" })).toBeVisible();
+  await menu.getByRole("menuitem", { name: "复制指向这里的链接" }).click();
+  await expect
+    .poll(() => copied(page))
+    .toBe("[Definition](file:///C:/kb/Fourier.md#definition)");
+
+  await rich
+    .locator("p", { hasText: "Fourier transform" })
+    .click({ button: "right" });
+  await menu.getByRole("menuitem", { name: "复制指向这里的链接" }).click();
+  await expect
+    .poll(() => copied(page))
+    .toBe("[Definition（Fourier transform）](file:///C:/kb/Fourier.md#ft-def)");
+
+  await rich.locator("p", { hasText: "Lemma" }).click({ button: "right" });
+  await menu.getByRole("menuitem", { name: "复制指向这里的链接" }).click();
+  const dialog = page.getByRole("dialog", { name: "复制指向这里的链接" });
+  const name = dialog.getByRole("textbox", { name: "锚点名称" });
+  await expect(name).toHaveValue("lemma-unused");
+  await name.fill("ft-def");
+  await dialog.getByRole("button", { name: "加入锚点并复制" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("这个名称已被本笔记使用");
+  await name.fill("lemma");
+  await dialog.getByRole("button", { name: "加入锚点并复制" }).click();
+  await expect
+    .poll(() => copied(page))
+    .toBe("[Lemma（Unused）](file:///C:/kb/Fourier.md#lemma)");
+
+  await rich
+    .locator("li", { hasText: "second item" })
+    .click({ button: "right" });
+  await menu.getByRole("menuitem", { name: "复制指向这里的链接" }).click();
+  await expect(name).toHaveValue("fact");
+  await dialog.getByRole("button", { name: "加入锚点并复制" }).click();
+  await expect
+    .poll(() => copied(page))
+    .toBe("[Fact](file:///C:/kb/Fourier.md#fact)");
+
+  await page.keyboard.press("Control+s");
+  await expect
+    .poll(() => page.evaluate(() => window.mock.saved.at(-1)))
+    .toContain('<a id="lemma"></a>\n\n**Lemma（Unused）。**');
+  expect(await page.evaluate(() => window.mock.saved.at(-1))).toContain(
+    '- <a id="fact"></a>**Fact.** second item',
+  );
+
+  await page.getByRole("tab", { name: "Draft.md", exact: true }).click();
+  await page.getByRole("button", { name: "编辑", exact: true }).click();
+  await expect(rich.locator("h1", { hasText: "Draft" })).toBeVisible();
+  await rich.locator("h1").click({ button: "right" });
+  await expect(
+    menu.getByRole("menuitem", { name: "复制指向这里的链接" }),
+  ).toBeDisabled();
+});

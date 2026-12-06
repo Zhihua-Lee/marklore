@@ -385,3 +385,32 @@ test("mermaid blocks from toolbar, typed rule, and paste render as diagrams in E
   expect(text).toContain("```mermaid\nflowchart LR\n  E --> F\n```");
   expect(text).toContain("```mermaid\nflowchart LR\n  G --> H\n```");
 });
+
+test("Edit mode context menu places copy-link and insert-image as Gate and omits them in tables", async ({
+  page,
+}) => {
+  await boot(page, "Paragraph here.\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n");
+  await editor(page).locator("p").click({ button: "right" });
+  const menu = page.locator(".rich-menu");
+  const labels = await menu.locator('[role="menuitem"]').allTextContents();
+  expect(labels).toEqual([
+    "复制指向这里的链接",
+    "插入表格",
+    "插入图片",
+    "添加属性",
+    "添加默认属性",
+  ]);
+
+  await menu.getByRole("menuitem", { name: "插入图片" }).click();
+  await expect(editor(page).locator('img[alt="Picked"]')).toHaveCount(1);
+  expect(await saved(page)).toContain("![Picked](assets/pick.png)");
+
+  await editor(page).locator("td").first().click({ button: "right" });
+  await expect(
+    menu.getByRole("menuitem", { name: "复制指向这里的链接" }),
+  ).toHaveCount(0);
+  await expect(menu.getByRole("menuitem", { name: "插入图片" })).toHaveCount(0);
+  await expect(
+    menu.getByRole("menuitem", { name: "上方插入行" }),
+  ).toBeVisible();
+});

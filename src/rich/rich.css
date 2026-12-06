@@ -169,6 +169,11 @@
 .rich-menu button:focus-visible {
   background: var(--hover);
 }
+.rich-menu button:disabled {
+  opacity: 0.45;
+  cursor: default;
+  background: transparent;
+}
 .rich-menu {
   display: flex;
   flex-direction: column;

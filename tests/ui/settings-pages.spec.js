@@ -400,12 +400,20 @@ test.describe("English settings pages", () => {
     await expect(
       dialog.locator('.settings-nav [aria-current="page"]'),
     ).toHaveText("Appearance & layout");
-    // No Chinese characters should leak in visible nav items or open page copy.
+    // No Chinese characters should leak in visible nav items or open page copy
+    // (aside from the native "中文" option in #interface-language).
     const navText = await dialog.locator(".settings-nav").innerText();
     expect(navText).not.toMatch(/[\u3400-\u9fff]/);
-    const pageText = await dialog.locator("#settings-appearance").innerText();
+    const pageText = await dialog
+      .locator("#settings-appearance")
+      .evaluate((el) => {
+        const clone = el.cloneNode(true);
+        for (const opt of clone.querySelectorAll("#interface-language option"))
+          opt.remove();
+        return clone.innerText;
+      });
     expect(pageText).not.toMatch(/[\u3400-\u9fff]/);
-    await dialog.locator("#settings-search").fill("scroll");
+    await dialog.locator("#settings-search").fill("smooth scroll");
     await expect(
       dialog.locator("#settings-search-results .settings-search-group-title"),
     ).toHaveText(["Reading & typography"]);

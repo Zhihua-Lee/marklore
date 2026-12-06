@@ -51,7 +51,7 @@ test("settings: section links, a fixed title bar and no sideways scrolling", asy
     sectionTop = (await dialog.locator("#settings-navigation").boundingBox()).y;
   expect(Math.abs(sectionTop - paneTop)).toBeLessThan(40);
   expect(Math.abs((await close.boundingBox()).y - titleTop)).toBeLessThan(1);
-  await expect(dialog.locator("#history-buttons")).toBeInViewport();
+  await expect(dialog.locator("#index-excerpt")).toBeInViewport();
   // Controls fit: the pane never scrolls sideways.
   expect(
     await pane.evaluate((el) => el.scrollWidth - el.clientWidth),

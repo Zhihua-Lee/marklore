@@ -9,11 +9,17 @@ import { t } from "../desktop/i18n.mjs";
 // preview has no server).
 export const aiSettingsMarkup = `
 <fieldset id="settings-ai" hidden data-desktop-only data-available="false"><legend>${t("AI 助手")}</legend><p class="settings-page-desc">${t("管理授权读取的笔记库与 MCP 助手连接")}</p>
-  <div class="setting setting-list"><span class="setting-text"><span id="ai-libraries-label">${t("AI 可以读取的笔记库")}</span><small>${t("AI 助手通过 MCP 读取勾选的笔记库并提出修改；修改要你在 Marklore 中预览并接受才会写入")}</small></span></div>
-  <ul id="ai-libraries" class="ai-libraries" aria-labelledby="ai-libraries-label"></ul>
-  <div class="setting setting-list"><span class="setting-text"><span id="ai-connect-label">${t("连接 AI 助手")}</span><small>${t("连接后，它新开的会话就能读取勾选的笔记库、提出修改、收到你的标记")}</small></span></div>
-  <ul id="ai-connections" class="ai-libraries ai-connections" aria-labelledby="ai-connect-label"></ul>
-  <div class="setting"><span class="setting-text"><span>${t("其他 AI 助手")}</span><small>${t("复制 MCP 服务器的配置（JSON），按那个 AI 助手的说明添加")}</small></span><span class="setting-actions"><button id="ai-copy-json" type="button">${t("复制配置")}</button></span></div>
+  <section class="settings-group" data-group="ai-scope">
+    <h3 class="settings-group-title">${t("授权范围")}</h3>
+    <div class="setting setting-list"><span class="setting-text"><span id="ai-libraries-label">${t("AI 可以读取的笔记库")}</span><small>${t("AI 助手通过 MCP 读取勾选的笔记库并提出修改；修改要你在 Marklore 中预览并接受才会写入。同时受“导航与文件 → 不参与搜索的文件夹”过滤")}</small></span></div>
+    <ul id="ai-libraries" class="ai-libraries" aria-labelledby="ai-libraries-label"></ul>
+  </section>
+  <section class="settings-group" data-group="ai-connect">
+    <h3 class="settings-group-title">${t("助手连接")}</h3>
+    <div class="setting setting-list" data-base-note="${t("连接后，它新开的会话就能读取勾选的笔记库、提出修改、收到你的标记")}"><span class="setting-text"><span id="ai-connect-label">${t("连接 AI 助手")}</span><small id="ai-connect-note">${t("连接后，它新开的会话就能读取勾选的笔记库、提出修改、收到你的标记")}</small></span></div>
+    <ul id="ai-connections" class="ai-libraries ai-connections" aria-labelledby="ai-connect-label"></ul>
+    <div class="setting"><span class="setting-text"><span>${t("其他 AI 助手")}</span><small>${t("复制 MCP 服务器的配置（JSON），按那个 AI 助手的说明添加")}</small></span><span class="setting-actions"><button id="ai-copy-json" type="button">${t("复制配置")}</button></span></div>
+  </section>
   <p id="ai-setup" class="setting-footnote"></p>
 </fieldset>`;
 
@@ -86,6 +92,13 @@ export function wireAiSettings({ api, getRoots, getSettings, change, report }) {
             }),
           ]),
     );
+    const connectNote = $("#ai-connect-note");
+    if (connectNote)
+      connectNote.textContent = chosen.size
+        ? t("连接后，它新开的会话就能读取勾选的笔记库、提出修改、收到你的标记")
+        : t(
+            "连接后，它新开的会话就能读取勾选的笔记库、提出修改、收到你的标记；当前尚未开启任何笔记库",
+          );
     paintConnections();
   }
 
@@ -138,6 +151,13 @@ export function wireAiSettings({ api, getRoots, getSettings, change, report }) {
     } catch (error) {
       report(error.message);
     }
+    const connectNote = $("#ai-connect-note");
+    if (connectNote)
+      connectNote.textContent = chosen.size
+        ? t("连接后，它新开的会话就能读取勾选的笔记库、提出修改、收到你的标记")
+        : t(
+            "连接后，它新开的会话就能读取勾选的笔记库、提出修改、收到你的标记；当前尚未开启任何笔记库",
+          );
     paintConnections();
   }
 

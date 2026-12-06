@@ -20,8 +20,8 @@ import {
 } from "./user-fonts.js";
 
 const $ = (selector) => document.querySelector(selector);
-const row = (id, name, control, note = "") =>
-  `<div class="setting"><span class="setting-text"><label for="${id}">${name}</label>${note ? `<small>${note}</small>` : ""}</span>${control}</div>`;
+const row = (id, name, control, note = "", synonyms = "") =>
+  `<div class="setting"${synonyms ? ` data-synonyms="${synonyms}"` : ""}><span class="setting-text"><label for="${id}">${name}</label>${note ? `<small>${note}</small>` : ""}</span>${control}</div>`;
 
 const packName = (id) =>
   ({
@@ -93,10 +93,21 @@ export const fontRowsMarkup = {
     t("正文字体"),
     '<select id="typeface"></select>',
     '<span id="typeface-state" class="font-state"></span>',
+    t("阅读排版"),
   ),
-  others: `${row("ui-font", t("界面字体"), '<select id="ui-font"></select>', '<span id="ui-font-state" class="font-state"></span>')}
-    ${row("code-font", t("代码字体"), '<select id="code-font"></select>', '<span id="code-font-state" class="font-state"></span>')}
-    <div class="setting setting-list" id="font-packs-row"><span class="setting-text"><span id="font-packs-label">${t("Marklore 字体")}</span><small id="font-packs-note"></small></span></div>
+  ui: row(
+    "ui-font",
+    t("界面字体"),
+    '<select id="ui-font"></select>',
+    '<span id="ui-font-state" class="font-state"></span>',
+  ),
+  code: row(
+    "code-font",
+    t("代码字体"),
+    '<select id="code-font"></select>',
+    '<span id="code-font-state" class="font-state"></span>',
+  ),
+  packs: `<div class="setting setting-list" id="font-packs-row" data-synonyms="${t("字体下载")}"><span class="setting-text"><span id="font-packs-label">${t("Marklore 字体")}</span><small id="font-packs-note"></small></span></div>
     <ul id="font-packs" class="font-packs" aria-labelledby="font-packs-label"></ul>`,
 };
 
@@ -219,11 +230,23 @@ function paintState(kind, settings) {
 
 function paintPacks() {
   const listEl = $("#font-packs"),
-    note = $("#font-packs-note");
+    note = $("#font-packs-note"),
+    group = $("#font-packs-group"),
+    summary = $("#font-packs-summary");
   const available = fontsAvailable();
   $("#font-packs-row").hidden = listEl.hidden = !available;
+  if (group) group.hidden = !available;
   if (!available) return;
   const state = fontState();
+  if (summary) {
+    const ready = FONT_PACKS.filter(
+      (pack) => state.packs[pack.id]?.state === "ready",
+    ).length;
+    summary.textContent = t("已下载 {ready}/{total}", {
+      ready,
+      total: FONT_PACKS.length,
+    });
+  }
   note.textContent = state.offline
     ? t("离线：无法连接字体服务器，正文暂用系统字体")
     : t("按需从 Marklore 的发布页下载，校验后存在数据文件夹；删除即释放磁盘");

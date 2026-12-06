@@ -1,18 +1,28 @@
 import { t } from "../desktop/i18n.mjs";
 // Rows like the rest of Settings: name and a short status on the left,
 // switch or buttons on the right.
-const setting = (name, note, control) =>
-  `<div class="setting"><span class="setting-text">${name}${note}</span>${control}</div>`;
+const setting = (name, note, control, synonyms = "") =>
+  `<div class="setting"${synonyms ? ` data-synonyms="${synonyms}"` : ""}><span class="setting-text">${name}${note}</span>${control}</div>`;
 export const desktopSettingsMarkup = `
-<fieldset id="desktop-settings" hidden data-desktop-only data-available="false"><legend>${t("后台与系统")}</legend><p class="settings-page-desc">${t("检查更新、托盘驻留、开机启动与文件关联")}</p>
-  ${setting(`<span>${t("版本")}</span>`, '<small id="update-status" role="status"></small>', `<span class="setting-actions"><button id="update-notes" hidden>${t("更新说明")}</button><button id="update-action">${t("检查更新")}</button></span>`)}
-  ${setting(`<label for="check-updates">${t("启动时检查更新")}</label>`, `<small>${t("访问 GitHub 查看有没有新版本")}</small>`, '<input id="check-updates" type="checkbox" class="switch">')}
-  ${setting(`<label for="close-to-tray">${t("关闭窗口后留在托盘")}</label>`, `<small>${t("后台保留标签与草稿")}</small>`, '<input id="close-to-tray" type="checkbox" class="switch">')}
-  ${setting(`<label for="start-at-login">${t("开机启动到托盘")}</label>`, '<small id="startup-status"></small>', `<span class="setting-actions"><button id="update-startup" hidden>${t("更新路径")}</button><button id="startup-settings">${t("启动管理")}</button><input id="start-at-login" type="checkbox" class="switch"></span>`)}
-  ${setting(`<span>${t("Markdown 文件关联")}</span>`, '<small id="association-status" role="status"></small>', `<span class="setting-actions"><button id="register-markdown">${t("注册")}</button><button id="manage-defaults">${t("默认应用…")}</button></span>`)}
-  ${setting(`<label for="other-formats">${t("其他格式：diff / patch")}</label>`, '<small id="other-formats-status"></small>', '<input id="other-formats" type="checkbox" class="switch">')}
-  ${setting(`<label for="portable-mode">${t("便携模式")}</label>`, '<small id="portable-status"></small>', '<input id="portable-mode" type="checkbox" class="switch">')}
-  ${setting(`<span>${t("托盘")}</span>`, "", `<span class="setting-actions"><button id="hide-to-tray">${t("隐藏到托盘")}</button><button id="quit-app">${t("完全退出")}</button></span>`)}
+<fieldset id="settings-system" hidden data-desktop-only data-available="false"><legend>${t("系统与更新")}</legend><p class="settings-page-desc">${t("检查更新、托盘驻留、开机启动与文件关联")}</p>
+  <section id="system-update-group" class="settings-group" data-group="system-update">
+    <h3 class="settings-group-title">${t("版本与更新")}</h3>
+    ${setting(`<span>${t("版本")}</span>`, '<small id="update-status" role="status"></small>', `<span class="setting-actions"><button id="update-notes" hidden>${t("更新说明")}</button><button id="update-action">${t("检查更新")}</button></span>`, t("后台与系统"))}
+    ${setting(`<label for="check-updates">${t("启动时检查更新")}</label>`, `<small>${t("访问 GitHub 查看有没有新版本")}</small>`, '<input id="check-updates" type="checkbox" class="switch">')}
+  </section>
+  <section class="settings-group" data-group="system-background">
+    <h3 class="settings-group-title">${t("后台与启动")}</h3>
+    ${setting(`<label for="close-to-tray">${t("关闭窗口后留在托盘")}</label>`, `<small>${t("后台保留标签与草稿")}</small>`, '<input id="close-to-tray" type="checkbox" class="switch">', t("后台与系统"))}
+    ${setting(`<label for="start-at-login">${t("开机启动到托盘")}</label>`, '<small id="startup-status"></small>', '<input id="start-at-login" type="checkbox" class="switch">', t("后台与系统"))}
+    ${setting(`<span>${t("Windows 启动管理")}</span>`, `<small>${t("在 Windows 设置中查看或启用开机启动项")}</small>`, `<span class="setting-actions"><button id="update-startup" hidden>${t("更新路径")}</button><button id="startup-settings">${t("启动管理")}</button></span>`)}
+    ${setting(`<span>${t("当前窗口")}</span>`, `<small>${t("隐藏到托盘可保留标签和草稿；完全退出会关闭程序")}</small>`, `<span class="setting-actions"><button id="hide-to-tray">${t("隐藏到托盘")}</button><button id="quit-app">${t("完全退出")}</button></span>`, t("托盘 后台与系统"))}
+  </section>
+  <section class="settings-group" data-group="system-files">
+    <h3 class="settings-group-title">${t("文件关联与数据")}</h3>
+    ${setting(`<span>${t("Markdown 文件关联")}</span>`, '<small id="association-status" role="status"></small>', `<span class="setting-actions"><button id="register-markdown">${t("注册")}</button><button id="manage-defaults">${t("默认应用…")}</button></span>`)}
+    ${setting(`<label for="other-formats">${t("其他格式：diff / patch")}</label>`, '<small id="other-formats-status"></small>', '<input id="other-formats" type="checkbox" class="switch">')}
+    ${setting(`<label for="portable-mode">${t("便携模式")}</label>`, '<small id="portable-status"></small>', '<input id="portable-mode" type="checkbox" class="switch">')}
+  </section>
   <p id="desktop-executable" class="setting-footnote"></p>
   <p id="desktop-index" class="setting-footnote" hidden></p>
 </fieldset>`;
@@ -26,7 +36,7 @@ export function wireDesktopSettings({
 }) {
   if (!api?.desktopStatus) return () => {};
   const q = (s) => document.querySelector(s),
-    section = q("#desktop-settings");
+    section = q("#settings-system");
   section.dataset.available = "true";
   q("#appearance")?.dispatchEvent(
     new CustomEvent("folio:settings-availability"),
@@ -109,6 +119,7 @@ export function wireDesktopSettings({
     const update = status.update || {},
       current = update.current || "";
     // Shown by the packaged app only (the browser preview has no updates).
+    q("#system-update-group").hidden = !status.update;
     for (const id of ["update-action", "check-updates"])
       q("#" + id).closest(".setting").hidden = !status.update;
     q("#update-status").textContent =
@@ -236,7 +247,7 @@ export function wireDesktopSettings({
       );
     if (found)
       report(
-        t("有新版本 v{version}：设置 → 后台与系统 → 版本", { version: found }),
+        t("有新版本 v{version}：设置 → 系统与更新 → 版本", { version: found }),
       );
   });
   api.on("desktop-settings", () => {
@@ -244,7 +255,7 @@ export function wireDesktopSettings({
   });
   return () => {
     q("#appearance").dispatchEvent(
-      new CustomEvent("folio:open-section", { detail: "desktop-settings" }),
+      new CustomEvent("folio:open-section", { detail: "settings-system" }),
     );
     q("#close-to-tray").focus();
     refresh();

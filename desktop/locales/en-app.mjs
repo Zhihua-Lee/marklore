@@ -801,6 +801,80 @@ export default {
   打开此目录: "Open this folder's contents",
   暂无笔记或子文件夹: "No notes or subfolders",
   自动生成的目录为只读视图: "Generated folder contents are read-only",
+  // Navigation & settings reorganization (src/appearance.js, src/ai-settings.js, src/desktop-settings.js, src/font-settings.js)
+  "浅深外观颜色、界面字体、侧栏位置与字号":
+    "Light or dark appearance, interface font, and sidebar placement & sizes",
+  主题与界面: "Theme & interface",
+  侧栏与标签: "Sidebars & tabs",
+  高级: "Advanced",
+  文字渲染: "Text rendering",
+  "文件夹与本文目录当前均已隐藏，显示任一侧栏后生效":
+    "Folders and outline are both hidden; applies once a sidebar is shown",
+  阅读与排版: "Reading & typography",
+  "正文字体、字号、排版风格、表格、划选与导出":
+    "Body font, text size, reading style, tables, selection bar, and export",
+  正文排版: "Prose typography",
+  顶栏开启宽栏时会覆盖此设置: "Wide mode in the toolbar overrides this setting",
+  "当前顶栏已开启宽栏，正文宽度以宽栏为准":
+    "Wide mode is on in the toolbar and sets the column width",
+  "将正文字体、字号、正文浓度、排版风格和正文栏宽恢复为默认":
+    "Reset body font, text size, weight, reading style, and column width to defaults",
+  代码与表格: "Code & tables",
+  阅读体验: "Reading experience",
+  阅读模式划选格式栏: "Selection format bar in Read mode",
+  "速度更均匀，跟手稍慢；系统开启减弱动画时自动关闭":
+    "Steadier pace, slightly more lag; turns off when reduced motion is enabled",
+  字体下载: "Font downloads",
+  "已下载 {ready}/{total}": "Downloaded {ready}/{total}",
+  正文编辑: "Prose editing",
+  "需先开启“在渲染后的正文里编辑”；当前保留已存选项":
+    "Requires “Edit the note as it reads”; your saved choice is kept",
+  "关闭“在渲染后的正文里编辑”时源码栏始终显示；当前保留已存选项":
+    "The source pane is always shown when “Edit the note as it reads” is off; your saved choice is kept",
+  笔记属性: "Note properties",
+  导航与文件: "Navigation & files",
+  "排除目录、目录页摘要、大纲引用点与历史导航":
+    "Excluded folders, index excerpts, outline anchors, and reading history",
+  笔记库与目录页: "Library & index pages",
+  文件夹目录页摘要: "Folder index excerpts",
+  "目录页中每个条目的首句摘要显示在标题下方，或仅在悬停和键盘选中时显示":
+    "Show each entry's first sentence below the title, or only on hover and keyboard focus",
+  大纲与历史: "Outline & history",
+  "当前“本文目录”已隐藏，在“外观与布局”中显示后生效；当前保留已存选项":
+    "Outline is hidden; show it in Appearance & layout to apply. Your saved choice is kept",
+  "前进 / 后退范围": "Back / Forward scope",
+  "决定前进、后退按钮和 Alt+← / → 是在全部打开过的笔记间跳转，还是只在当前笔记内跳转":
+    "Choose whether Back/Forward buttons and Alt+← / → jump across all opened notes or stay within the current note",
+  授权范围: "Authorized scope",
+  "AI 助手通过 MCP 读取勾选的笔记库并提出修改；修改要你在 Marklore 中预览并接受才会写入。同时受“导航与文件 → 不参与搜索的文件夹”过滤":
+    "AI assistants read the ticked libraries through MCP and propose changes; nothing is written until you preview and accept it in Marklore. Also filtered by Navigation & files → Folders left out of search",
+  助手连接: "Assistant connections",
+  "连接后，它新开的会话就能读取勾选的笔记库、提出修改、收到你的标记；当前尚未开启任何笔记库":
+    "Once connected, its new sessions can read the ticked libraries, propose changes and get your marks; no libraries are enabled yet",
+  系统与更新: "System & updates",
+  版本与更新: "Version & updates",
+  后台与启动: "Background & startup",
+  "在 Windows 设置中查看或启用开机启动项":
+    "View or enable startup items in Windows Settings",
+  当前窗口: "Current window",
+  "隐藏到托盘可保留标签和草稿；完全退出会关闭程序":
+    "Hiding to the tray keeps tabs and drafts; quitting closes the app",
+  文件关联与数据: "File associations & data",
+  "有新版本 v{version}：设置 → 系统与更新 → 版本":
+    "v{version} is out: Settings → System & updates → Version",
+  "主题与语言 主题 theme": "Theme & language theme",
+  "布局与侧栏 侧栏 layout sidebar": "Layout & sidebars layout sidebar",
+  "布局与侧栏 侧栏 大纲 layout sidebar":
+    "Layout & sidebars layout sidebar outline",
+  "主题与语言 文字抗锯齿 抗锯齿 高级":
+    "Theme & language text antialiasing advanced",
+  "表格 table tables": "Tables table tables",
+  "批注 annotation 标注 阅读模式中的格式栏":
+    "Annotation format bar in Read mode",
+  "导出 export": "Export export",
+  "目录页摘要 导航与滚动": "Index page excerpts Navigation & scrolling",
+  "导航范围 导航与滚动": "Navigation scope Navigation & scrolling",
+  "托盘 后台与系统": "Tray Background & system",
   // Breadcrumb navigation & settings (src/breadcrumb.js, src/appearance.js)
   位置导航: "Breadcrumb navigation",
   同级条目: "Sibling entries",

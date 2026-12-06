@@ -1,6 +1,7 @@
 /* The index view (folder-index-view.js): the folder's pages as a contents
    list on the notebook page. The list is chrome inside the reading column:
-   the interface face at fixed sizes (level 1 15px 600, deeper 14px 400),
+   the interface face at fixed sizes times the note's zoom (level 1 15px
+   600, deeper 14px 400),
    while the note's own headings and prose stay in the reading face. The
    structure is read by type and space, not by colour: one 22px column per
    level, its chevron on the guide line down from the parent's chevron. A
@@ -26,6 +27,8 @@
   font-family: var(--font-ui);
   font-size: 14px;
   line-height: 1.45;
+  /* The list follows the note's zoom with the page around it. */
+  zoom: var(--note-zoom);
 }
 .ix-item {
   outline: none;

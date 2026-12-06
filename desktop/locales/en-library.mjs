@@ -2,6 +2,7 @@
 // the links that follow them (see ../i18n.mjs).
 export default {
   // The tree (src/library.js)
+  "+{count} 更多": "+{count} more",
   未列入目录: "Not in the index",
   "{name} 有未保存的修改，请先保存，再调整目录":
     "{name} has unsaved changes. Save it first, then change the index.",

@@ -5,6 +5,8 @@
 // without segmentation. Results come back as plain data: the renderer builds
 // the snippets from text segments, never from HTML.
 
+import { leadingHeading } from "./note-names.mjs";
+import { isIndexName } from "./folder-index.mjs";
 import { MATH, safeWindow } from "./snippet.mjs";
 
 const MAX_TERMS = 8,
@@ -145,6 +147,14 @@ export function rank(note, terms) {
   return (nameHit ? 1000 : 0) + headings.size * 20 + Math.min(count, 100);
 }
 
+function stackSection(stack) {
+  const slice = stack.length > 1 && stack[0].isTitle ? stack.slice(1) : stack;
+  return slice
+    .map((item) => item.text)
+    .filter(Boolean)
+    .join(" › ");
+}
+
 // One note's lines: null when a term is missing, otherwise its best lines.
 export function searchNote(note, terms, { maxHits = 3 } = {}) {
   const name = bareName(note.name),
@@ -155,11 +165,17 @@ export function searchNote(note, terms, { maxHits = 3 } = {}) {
     !terms.every((t) => name.includes(t) || lowerText.includes(t))
   )
     return null;
+  const titleLine = leadingHeading(text)?.line ?? -1;
   const lines = text.split(/\r?\n/);
   const hits = [];
   let fence = null,
-    section = "",
+    stack = [],
     count = 0;
+  const pushHeading = (heading) => {
+    if (!heading) return;
+    while (stack.length && stack.at(-1).level >= heading.level) stack.pop();
+    if (heading.text) stack.push(heading);
+  };
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const open = line.match(FENCE);
@@ -170,11 +186,18 @@ export function searchNote(note, terms, { maxHits = 3 } = {}) {
     } else if (open) fence = open[1];
     else {
       const atx = line.match(ATX);
-      if (atx) heading = readable(atx[2] || "");
+      if (atx) {
+        const level = atx[1].length;
+        heading = {
+          level,
+          text: readable(atx[2] || ""),
+          isTitle: level === 1 && i === titleLine,
+        };
+      }
     }
     const lower = line.toLowerCase();
     if (!terms.some((t) => lower.includes(t))) {
-      if (heading !== null) section = heading;
+      pushHeading(heading);
       continue;
     }
     const raw = occurrences(lower, terms);
@@ -194,12 +217,12 @@ export function searchNote(note, terms, { maxHits = 3 } = {}) {
     hits.push({
       line: i + 1,
       column: raw[0][0] + 1,
-      section: heading !== null ? "" : section,
+      section: heading ? "" : stackSection(stack),
       heading: heading !== null,
       distinct: terms.filter((t) => lower.includes(t)).length,
       snippet: snippet(display, ranges),
     });
-    if (heading !== null) section = heading;
+    pushHeading(heading);
   }
   const nameHit = terms.every((t) => name.includes(t));
   // Lines holding the most terms first, then in reading order.
@@ -208,9 +231,16 @@ export function searchNote(note, terms, { maxHits = 3 } = {}) {
     .slice(0, maxHits)
     .sort((a, b) => a.line - b.line)
     .map(({ distinct, ...hit }) => hit);
+  const title =
+    note.title !== undefined
+      ? note.title
+      : isIndexName(note.name)
+        ? null
+        : (leadingHeading(text)?.title ?? null);
   return {
     path: note.path,
     name: note.name,
+    title,
     nameHit,
     count,
     hits: best,

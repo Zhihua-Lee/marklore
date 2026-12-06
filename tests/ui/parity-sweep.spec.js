@@ -680,6 +680,18 @@ test("narrow sortable tables never wrap headers and sort cleanly; details keep o
     thHeights: [...document.querySelectorAll("#content th")].map(
       (th) => th.getBoundingClientRect().height,
     ),
+    // Each header's height against one line of its own text plus padding
+    // (the reading face sets the size: 16 px serif, 18 px otherwise).
+    thOverOneLine: [...document.querySelectorAll("#content th")].map((th) => {
+      const s = getComputedStyle(th);
+      const oneLine =
+        parseFloat(s.paddingTop) +
+        parseFloat(s.paddingBottom) +
+        parseFloat(s.borderTopWidth) +
+        parseFloat(s.borderBottomWidth) +
+        parseFloat(s.lineHeight) * 1.5;
+      return th.getBoundingClientRect().height - oneLine;
+    }),
     sortBox: document
       .querySelector("#content th .table-sort")
       .getBoundingClientRect(),
@@ -687,7 +699,7 @@ test("narrow sortable tables never wrap headers and sort cleanly; details keep o
   }));
   expect(readState.closedOpen).toBe(false);
   expect(readState.openOpen).toBe(true);
-  for (const h of readState.thHeights) expect(h).toBeLessThan(50);
+  for (const over of readState.thOverOneLine) expect(over).toBeLessThan(0);
   expect(readState.sortBox.top).toBeGreaterThanOrEqual(readState.thBox.top);
   expect(readState.sortBox.bottom).toBeLessThanOrEqual(readState.thBox.bottom);
 

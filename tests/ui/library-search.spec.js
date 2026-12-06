@@ -230,3 +230,66 @@ test("Ctrl+Shift+F opens the library and focuses search; without folders it expl
   );
   expect(await page.evaluate(() => window.calls.searchText)).toEqual([]);
 });
+
+test("unexpanded subfolder note uses indexed title and deduplicates H1", async ({
+  page,
+}) => {
+  await installFolio(page);
+  await page.addInitScript(() => {
+    window.folio = folioTest.mock({
+      ready: async () => ({
+        incoming: [],
+        restored: [],
+        roots: [{ id: "root", name: "kb", path: "C:/kb" }],
+        settings: { sidebar: true },
+      }),
+      list: async () => [],
+      searchText: async () => ({
+        terms: ["target"],
+        total: 1,
+        results: [
+          {
+            path: "C:/kb/nested/sub-diff.md",
+            name: "sub-diff.md",
+            title: "Nested Target Heading",
+            nameHit: false,
+            count: 2,
+            hits: [
+              {
+                line: 1,
+                column: 3,
+                section: "",
+                heading: true,
+                snippet: [
+                  ["Nested ", false],
+                  ["Target", true],
+                  [" Heading", false],
+                ],
+              },
+              {
+                line: 3,
+                column: 10,
+                section: "Nested Target Heading",
+                heading: false,
+                snippet: [
+                  ["Body mentions ", false],
+                  ["target", true],
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    });
+  });
+  await page.goto("/");
+  await page.locator("#file-filter").fill("target");
+  const note = page.locator("#tree .text-note").first();
+  await expect(note.locator(".text-note-title")).toHaveText(
+    "Nested Target Heading",
+  );
+  await expect(note.locator(".text-hit")).toHaveCount(1);
+  await expect(note.locator(".text-hit-line")).toHaveText(
+    "Body mentions target",
+  );
+});

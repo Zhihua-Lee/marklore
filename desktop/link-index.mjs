@@ -7,6 +7,8 @@ import path from "node:path";
 import { markdownPath } from "./files.mjs";
 import { createSlugger } from "./slug.mjs";
 import { searchNotes } from "./note-search.mjs";
+import { leadingHeading } from "./note-names.mjs";
+import { isIndexName } from "./folder-index.mjs";
 import { safeWindow, safeTruncate } from "./snippet.mjs";
 import { normalizeExcluded, excludedBy } from "./excluded.mjs";
 import { NOTE, skippedName, isEnvironment } from "./scan-rules.mjs";
@@ -231,10 +233,14 @@ export function createNoteStore({ read = fs.readFile, stat = fs.stat } = {}) {
       if (!fresh && notes.get(key)?.mtime === info.mtimeMs) return;
       // Without a byte order mark: a heading on the first line is one.
       const text = (await read(file, "utf8")).replace(/^﻿/, "");
+      const title = isIndexName(path.basename(file))
+        ? null
+        : (leadingHeading(text)?.title ?? null);
       // The text stays for full-text search (at most 5000 notes of 2 MB), with a lower-cased copy.
       notes.set(key, {
         path: file,
         mtime: info.mtimeMs,
+        title,
         text,
         lower: text.toLowerCase(),
         ...parseNote(text, file),
@@ -287,6 +293,7 @@ export function createNoteStore({ read = fs.readFile, stat = fs.stat } = {}) {
       const list = [...notes.values()].map((note) => ({
         path: note.path,
         name: path.basename(note.path),
+        title: note.title,
         text: note.text,
         lower: note.lower,
       }));

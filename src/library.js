@@ -1224,9 +1224,16 @@ export function createLibrary({
   // hits. The title's own line is left out (the name shows it), and a
   // section is named once for the hits that follow in it (a heading found
   // names the section of the hits under it). open(hit) opens it there.
-  function resultItem({ name, path, count, hits = [] }, terms, open, typeset) {
+  function resultItem(
+    { name, path, title: indexedTitle, count, hits = [] },
+    terms,
+    open,
+    typeset,
+  ) {
     const shown =
-      noteTitles.get(titleKey(path)) || name.replace(/\.(md|markdown)$/i, "");
+      indexedTitle ||
+      noteTitles.get(titleKey(path)) ||
+      name.replace(/\.(md|markdown)$/i, "");
     const item = element("div", "text-note");
     const title = element("button", "text-note-name");
     title.title = path;

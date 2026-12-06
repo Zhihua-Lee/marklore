@@ -5,6 +5,8 @@
 // without segmentation. Results come back as plain data: the renderer builds
 // the snippets from text segments, never from HTML.
 
+import { leadingHeading } from "./note-names.mjs";
+import { isIndexName } from "./folder-index.mjs";
 import { MATH, safeWindow } from "./snippet.mjs";
 
 const MAX_TERMS = 8,
@@ -208,9 +210,16 @@ export function searchNote(note, terms, { maxHits = 3 } = {}) {
     .slice(0, maxHits)
     .sort((a, b) => a.line - b.line)
     .map(({ distinct, ...hit }) => hit);
+  const title =
+    note.title !== undefined
+      ? note.title
+      : isIndexName(note.name)
+        ? null
+        : (leadingHeading(text)?.title ?? null);
   return {
     path: note.path,
     name: note.name,
+    title,
     nameHit,
     count,
     hits: best,

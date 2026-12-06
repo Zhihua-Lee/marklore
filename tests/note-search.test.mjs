@@ -153,3 +153,26 @@ test("the link index searches the library and knows its notes", async () => {
   await index.changed(path.join(root, "sub", "b.md"));
   assert.equal((await index.search("parseval")).total, 2);
 });
+
+test("search results include leading H1 title for unexpanded subfolders and omit it for index files", async () => {
+  const root = await fs.realpath(
+    await fs.mkdtemp(path.join(os.tmpdir(), "folio-search-title-")),
+  );
+  await fs.mkdir(path.join(root, "nested"));
+  await fs.writeFile(
+    path.join(root, "nested", "sub-diff.md"),
+    "# Nested Target Heading\n\nBody mentions target.\n",
+  );
+  await fs.writeFile(
+    path.join(root, "nested", "_目录.md"),
+    "# Index Title\n\n- [Sub](sub-diff.md) target\n",
+  );
+  const index = createLinkIndex();
+  await index.follow([root]);
+  const found = await index.search("target");
+  const sub = found.results.find((r) => r.name === "sub-diff.md");
+  const idx = found.results.find((r) => r.name === "_目录.md");
+  assert.equal(sub.title, "Nested Target Heading");
+  assert.equal(idx.title, null);
+  await fs.rm(root, { recursive: true, force: true });
+});

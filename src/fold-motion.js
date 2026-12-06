@@ -119,15 +119,27 @@ function installInputListeners() {
 function pinEntryAnchor(entry) {
   const { scroller, anchor, anchorTop, anchorMode } = entry;
   if (!scroller?.isConnected) return;
-  if (anchorMode === "top0") {
-    if (scroller.scrollTop !== 0) scroller.scrollTop = 0;
+  if (
+    entry.lastScrollTop != null &&
+    Math.abs(scroller.scrollTop - entry.lastScrollTop) > 2
+  ) {
+    entry.scrollMoved = true;
     return;
   }
-  if (!anchor?.isConnected || anchorTop == null) return;
+  if (anchorMode === "top0") {
+    if (scroller.scrollTop !== 0) scroller.scrollTop = 0;
+    entry.lastScrollTop = scroller.scrollTop;
+    return;
+  }
+  if (!anchor?.isConnected || anchorTop == null) {
+    entry.lastScrollTop = scroller.scrollTop;
+    return;
+  }
   const curTop =
     anchor.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
   const delta = curTop - anchorTop;
   if (Math.abs(delta) > 0.25) scroller.scrollTop += delta;
+  entry.lastScrollTop = scroller.scrollTop;
 }
 
 function tickAnchors() {
@@ -138,6 +150,7 @@ function tickAnchors() {
       continue;
     }
     pinEntryAnchor(entry);
+    if (entry.scrollMoved) finishEntry(entry);
   }
   if (activeByKey.size) {
     rafId = requestAnimationFrame(tickAnchors);
@@ -182,7 +195,7 @@ function finishEntry(entry) {
     entry.onAfterAttr?.();
   }
   clearScrollerFlagIfUnused(entry.scroller);
-  pinEntryAnchor(entry);
+  if (!entry.scrollMoved) pinEntryAnchor(entry);
 }
 
 export function finishFoldMotion(key) {
@@ -330,6 +343,8 @@ export function animateFold({
     anchor,
     anchorTop: resolvedAnchorTop,
     anchorMode,
+    lastScrollTop: null,
+    scrollMoved: false,
     animations,
     onBeforeAttr,
     onAfterAttr,

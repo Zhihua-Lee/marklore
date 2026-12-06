@@ -1585,6 +1585,62 @@
       }
     },
     {
+      "name": "smooth scrolling turned off stays off",
+      "input": {
+        "stored": {
+          "smoothScroll": "off"
+        }
+      },
+      "expected": {
+        "zoom": 100,
+        "previewZoom": 100,
+        "theme": "light",
+        "sidebar": true,
+        "split": 50,
+        "weight": "auto",
+        "navigationSize": 12,
+        "tabSize": 11,
+        "typeface": "yahei",
+        "readingCjk": "",
+        "readingLatin": "",
+        "uiFont": "default",
+        "uiFamily": "",
+        "codeFont": "jetbrains",
+        "codeFamily": "",
+        "readingStyle": "standard",
+        "columnWidth": "fixed",
+        "wide": false,
+        "tableStyle": "soft",
+        "tableWidth": "auto",
+        "tabGroups": [],
+        "navigationScope": "all",
+        "showHistoryButtons": false,
+        "showBreadcrumb": true,
+        "smoothScroll": "off",
+        "linkPreview": "hover",
+        "indexExcerpt": "below",
+        "sidebarWidth": 224,
+        "readingFormat": false,
+        "editSplit": false,
+        "richEdit": true,
+        "typeMarkdown": true,
+        "newNoteProperties": false,
+        "propertyTemplate": "title: {title}\ncreated: {datetime}\ntags: []",
+        "stampModified": false,
+        "cjkEmphasis": false,
+        "groupCounts": false,
+        "exportToc": true,
+        "outlineAnchors": "referenced",
+        "language": "auto",
+        "outline": true,
+        "librarySide": "left",
+        "outlineSide": "right",
+        "searchExclude": [],
+        "aiLibraries": [],
+        "typographyVersion": 1
+      }
+    },
+    {
       "name": "old ai setting removed",
       "input": {
         "stored": {

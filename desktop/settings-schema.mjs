@@ -189,7 +189,9 @@ export function normalizeSettings(saved = {}) {
   settings.language = ["zh", "en"].includes(settings.language)
     ? settings.language
     : "auto";
-  settings.smoothScroll = ["touchpad", "all"].includes(settings.smoothScroll)
+  settings.smoothScroll = ["off", "touchpad", "all"].includes(
+    settings.smoothScroll,
+  )
     ? settings.smoothScroll
     : "all";
   settings.tableStyle = ["soft", "plain", "grid"].includes(settings.tableStyle)

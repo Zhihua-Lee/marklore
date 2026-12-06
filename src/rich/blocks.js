@@ -72,13 +72,18 @@ export class CodeView {
         const pos = getPos();
         if (keep && value !== node.attrs.params && typeof pos === "number") {
           const now = view.state.doc.nodeAt(pos);
-          if (now?.type.name === "code_block")
-            view.dispatch(
-              view.state.tr.setNodeMarkup(pos, null, {
-                ...now.attrs,
-                params: value,
-              }),
-            );
+          if (now?.type.name === "code_block") {
+            const markup = now.attrs.markup || "```";
+            const attrs = /^mermaid\b/i.test(value)
+              ? {
+                  ...now.attrs,
+                  params: "\u0000raw:diagram",
+                  lead: `${markup}${value}\n`,
+                  tail: `\n${markup}`,
+                }
+              : { ...now.attrs, params: value };
+            view.dispatch(view.state.tr.setNodeMarkup(pos, null, attrs));
+          }
         }
         view.focus();
       };

@@ -11,7 +11,12 @@ import { markdownEdit } from "../markdown-edits.js";
 import { highlightInk } from "../text-colors.js";
 import { schema, parseBlocks } from "./markdown.js";
 import { editLink } from "./links.js";
-import { openMathBlock } from "./math.js";
+import {
+  openMathBlock,
+  openDiagramBlock,
+  isMermaid,
+  OPEN_RAW,
+} from "./math.js";
 
 const S = schema.nodes;
 const M = schema.marks;
@@ -216,34 +221,51 @@ function landed(tr, from, test) {
   );
   return at;
 }
+// Insert an open formula or diagram block around the selection, caret at end.
+function insertOpenBlock(state, dispatch, block, selectedLen, match) {
+  let placed = placeBlock(state, block);
+  if (!placed) {
+    const { from } = state.selection;
+    const tr = state.tr.replaceSelectionWith(block);
+    placed = { tr, pos: landed(tr, from, match) };
+  }
+  const { tr, pos } = placed;
+  if (pos !== null)
+    tr.setSelection(TextSelection.create(tr.doc, pos + 1 + selectedLen));
+  dispatch?.(tr.scrollIntoView());
+  return true;
+}
 // A display formula open for typing (as `$$` and a space do).
 function mathBlock(state, dispatch) {
   const { from, to } = state.selection;
   const selected = state.doc.textBetween(from, to, "\n");
-  const block = openMathBlock(selected);
-  let placed = placeBlock(state, block);
-  if (!placed) {
-    const tr = state.tr.replaceSelectionWith(block);
-    const pos = landed(
-      tr,
-      from,
-      (node) => node.type === S.code_block && node.attrs.params === "$$",
-    );
-    placed = pos === null ? { tr, pos: null } : { tr, pos };
-  }
-  const { tr, pos } = placed;
-  // The caret at the end of its TeX (the $$ lines are not text).
-  if (pos !== null)
-    tr.setSelection(TextSelection.create(tr.doc, pos + 1 + selected.length));
-  dispatch?.(tr.scrollIntoView());
-  return true;
+  return insertOpenBlock(
+    state,
+    dispatch,
+    openMathBlock(selected),
+    selected.length,
+    (node) => node.type === S.code_block && node.attrs.params === "$$",
+  );
 }
 // A code block: around the selected lines, or empty with the caret in it.
 function codeBlock(options) {
   return (state, dispatch) => {
+    const params = String(options.language || "").trim();
+    if (isMermaid(params)) {
+      const { from, to } = state.selection;
+      const selected = state.doc.textBetween(from, to, "\n");
+      return insertOpenBlock(
+        state,
+        dispatch,
+        openDiagramBlock(selected, "```", params),
+        selected.length,
+        (node) =>
+          node.type === S.code_block &&
+          node.attrs.params === OPEN_RAW + "diagram",
+      );
+    }
     if (!state.selection.empty)
       return insertMarkdown("code", options)(state, dispatch);
-    const params = String(options.language || "").trim();
     const block = S.code_block.create({ params });
     let placed = placeBlock(state, block);
     if (!placed) {

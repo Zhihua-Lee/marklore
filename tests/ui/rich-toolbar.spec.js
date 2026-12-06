@@ -323,3 +323,65 @@ test("formatting beside a formula never shows its TeX", async ({ page }) => {
   await expect(editor.locator(".katex")).toHaveCount(1);
   expect(await page.evaluate(() => window.sawTeX)).toBe(false);
 });
+
+test("mermaid blocks from toolbar, typed rule, and paste render as diagrams in Edit mode", async ({
+  page,
+}) => {
+  await boot(page, "Start.\n\nEnd.\n");
+  // 1. Toolbar code dialog with language "mermaid" opens source for typing; leaving draws diagram.
+  await caretAfter(page, "Start.");
+  await button(page, "代码块").click();
+  const dialog = page.locator("#edit-insert");
+  await dialog.getByLabel("语言").fill("mermaid");
+  await dialog.getByRole("button", { name: "插入" }).click();
+  const open = editor(page).locator('pre[data-params$="raw:diagram"]');
+  await expect(open).toBeVisible();
+  await page.keyboard.type("flowchart LR");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("  A --> B");
+  await caretAfter(page, "End.");
+  await expect(
+    editor(page).locator('.raw-block[data-kind="diagram"] .diagram svg.ondine'),
+  ).toHaveCount(1, { timeout: 20000 });
+
+  // 2. Typed ```mermaid + Space and ```mermaid + Enter open source; leaving draws diagrams.
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("```mermaid ");
+  await expect(open).toBeVisible();
+  await page.keyboard.type("flowchart LR");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("  C --> D");
+  await page.keyboard.press("Shift+Enter");
+  await expect(
+    editor(page).locator('.raw-block[data-kind="diagram"] .diagram svg.ondine'),
+  ).toHaveCount(2, { timeout: 20000 });
+
+  await page.keyboard.type("```mermaid");
+  await page.keyboard.press("Enter");
+  await expect(open).toBeVisible();
+  await page.keyboard.type("flowchart LR");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("  E --> F");
+  await page.keyboard.press("Shift+Enter");
+  await expect(
+    editor(page).locator('.raw-block[data-kind="diagram"] .diagram svg.ondine'),
+  ).toHaveCount(3, { timeout: 20000 });
+
+  // 3. Pasting a mermaid fenced block renders as a diagram immediately.
+  await editor(page).evaluate((el) => {
+    const dt = new DataTransfer();
+    dt.setData("text/plain", "```mermaid\nflowchart LR\n  G --> H\n```");
+    el.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData: dt, bubbles: true }),
+    );
+  });
+  await expect(
+    editor(page).locator('.raw-block[data-kind="diagram"] .diagram svg.ondine'),
+  ).toHaveCount(4, { timeout: 20000 });
+
+  const text = await saved(page);
+  expect(text).toContain("```mermaid\nflowchart LR\n  A --> B\n```");
+  expect(text).toContain("```mermaid\nflowchart LR\n  C --> D\n```");
+  expect(text).toContain("```mermaid\nflowchart LR\n  E --> F\n```");
+  expect(text).toContain("```mermaid\nflowchart LR\n  G --> H\n```");
+});

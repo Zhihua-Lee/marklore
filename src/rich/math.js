@@ -281,6 +281,22 @@ export const openMathBlock = (text = "") =>
     { params: OPEN_MATH, lead: "$$\n", tail: "\n$$" },
     text ? schema.text(text) : null,
   );
+export const isMermaid = (params) =>
+  /^mermaid\b/i.test(String(params || "").trim());
+// A new Mermaid diagram block, open for typing (` ```mermaid ` lines around it).
+export const openDiagramBlock = (
+  text = "",
+  markup = "```",
+  params = "mermaid",
+) =>
+  S.code_block.create(
+    {
+      params: OPEN_RAW + "diagram",
+      lead: `${markup}${params}\n`,
+      tail: `\n${markup}`,
+    },
+    text ? schema.text(text) : null,
+  );
 const leadOf = (raw) => (raw.startsWith("$$") || raw.startsWith("\\(") ? 2 : 1);
 const closeOf = (raw) => (raw.endsWith("$$") || raw.endsWith("\\)") ? 2 : 1);
 

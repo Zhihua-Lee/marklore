@@ -66,6 +66,9 @@ import {
   watchFormulas,
   wholeNote,
   openMathBlock,
+  openDiagramBlock,
+  isMermaid,
+  OPEN_RAW,
 } from "./math.js";
 import { linkPlugins, editLink } from "./links.js";
 import { details } from "./details.js";
@@ -300,11 +303,10 @@ const blockOnEnter = (state, dispatch) => {
   const tr = state.tr;
   let m;
   if ((m = /^(```|~~~)([\w+#.-]*)$/.exec(text))) {
-    tr.replaceWith(
-      from,
-      to,
-      S.code_block.create({ markup: m[1], params: m[2] }),
-    );
+    const block = isMermaid(m[2])
+      ? openDiagramBlock("", m[1], m[2])
+      : S.code_block.create({ markup: m[1], params: m[2] });
+    tr.replaceWith(from, to, block);
     tr.setSelection(TextSelection.create(tr.doc, from + 1));
   } else if (text === "$$") {
     tr.replaceWith(from, to, openMathBlock());
@@ -494,10 +496,15 @@ const rules = inputRules({
       level: m[1].length,
       markup: "#",
     })),
-    textblockTypeInputRule(/^(```|~~~)([\w+#.-]*)\s$/, S.code_block, (m) => ({
-      markup: m[1],
-      params: m[2],
-    })),
+    textblockTypeInputRule(/^(```|~~~)([\w+#.-]*)\s$/, S.code_block, (m) =>
+      isMermaid(m[2])
+        ? {
+            params: OPEN_RAW + "diagram",
+            lead: `${m[1]}${m[2]}\n`,
+            tail: `\n${m[1]}`,
+          }
+        : { markup: m[1], params: m[2] },
+    ),
   ],
 });
 

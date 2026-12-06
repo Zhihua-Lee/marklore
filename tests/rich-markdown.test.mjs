@@ -7,6 +7,7 @@ import {
   write,
   mapBlocks,
   mapText,
+  parseBlocks,
 } from "../src/rich/markdown.js";
 
 // The Edit mode's reading and writing of Markdown (src/rich/markdown.js):
@@ -282,4 +283,18 @@ test("emphasis whose delimiters would not work is written as tags", () => {
     if (node.isText && node.text === "，接着") tagged = node.marks[0];
   });
   assert.equal(tagged?.attrs.tag, "em");
+});
+
+test("parseBlocks turns mermaid fences into diagram raw blocks", () => {
+  const src = "```mermaid\nflowchart LR\n  A --> B\n```";
+  const nodes = parseBlocks(src);
+  assert.equal(nodes.length, 1);
+  assert.equal(nodes[0].type.name, "raw_block");
+  assert.equal(nodes[0].attrs.kind, "diagram");
+  assert.equal(nodes[0].attrs.source, src);
+
+  const nested = parseBlocks("- item\n\n  ```mermaid\n  flowchart LR\n    A --> B\n  ```");
+  const child = nested[0].firstChild.child(1);
+  assert.equal(child.type.name, "raw_block");
+  assert.equal(child.attrs.kind, "diagram");
 });

@@ -253,17 +253,31 @@ try {
   );
   assert.equal(await standalone.locator(".katex").count(), 1);
   assert.equal(await standalone.locator(".export-toc a").count(), 2);
-  // The list folds without a script; the text then takes the whole width.
-  const textWidth = () =>
-    standalone.locator("article").evaluate((el) => el.clientWidth);
-  const before = await textWidth();
-  await standalone.locator(".export-toc summary").click();
+  // The outline panel toggles without a script via the native Popover API.
+  const toggleRect = await standalone
+    .locator(".export-toc-toggle")
+    .evaluate((el) => el.getBoundingClientRect());
+  assert.ok(Math.abs(toggleRect.width - 28) < 1);
+  assert.ok(Math.abs(toggleRect.height - 28) < 1);
+  const tocPanel = standalone.locator("#export-toc-panel");
   assert.equal(
-    await standalone.locator(".export-toc details").evaluate((d) => d.open),
+    await tocPanel.evaluate((el) => el.matches(":popover-open")),
     false,
   );
-  assert.ok((await textWidth()) > before, "text wider once folded");
-  await standalone.locator(".export-toc summary").click();
+  await standalone.locator(".export-toc-toggle").click();
+  assert.equal(
+    await tocPanel.evaluate((el) => el.matches(":popover-open")),
+    true,
+  );
+  const panelWidth = await tocPanel.evaluate(
+    (el) => el.getBoundingClientRect().width,
+  );
+  assert.ok(Math.abs(panelWidth - 224) < 2, `panelWidth=${panelWidth}`);
+  await standalone.locator(".export-toc-close").click();
+  assert.equal(
+    await tocPanel.evaluate((el) => el.matches(":popover-open")),
+    false,
+  );
   assert.equal(await standalone.locator(".diagram svg").count(), 1);
   assert.equal(
     await standalone

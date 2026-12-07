@@ -3,6 +3,7 @@ import { loadMath, mayContainMath } from "./markdown.js";
 import { renderDocument } from "./document-render.js";
 import { loadHighlighter, mayContainCode } from "./highlighting.js";
 import { renderDiagrams } from "./diagrams.js";
+import { icon } from "./icons.js";
 import {
   readingWeight,
   bodyFontWeight,
@@ -62,15 +63,35 @@ export function headingList(host) {
   const top = Math.min(...headings.map((h) => Number(h.tagName[1])));
   const nav = document.createElement("nav");
   nav.className = "export-toc";
-  nav.setAttribute("aria-label", t("目录"));
-  // Folds without a script (the page runs none): the reader can put the
-  // list away and read across the whole width (export.css).
-  const fold = document.createElement("details");
-  fold.open = true;
-  const title = document.createElement("summary");
-  title.className = "export-toc-title";
-  title.textContent = t("目录");
+  nav.setAttribute("aria-label", t("本文目录"));
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "export-toc-toggle";
+  toggle.setAttribute("popovertarget", "export-toc-panel");
+  toggle.setAttribute("popovertargetaction", "toggle");
+  toggle.setAttribute("aria-label", t("切换本文目录"));
+  toggle.setAttribute("title", t("切换本文目录"));
+  toggle.innerHTML = icon("outline");
+  const panel = document.createElement("div");
+  panel.id = "export-toc-panel";
+  panel.className = "export-toc-panel";
+  panel.setAttribute("popover", "auto");
+  const header = document.createElement("div");
+  header.className = "export-toc-header";
+  const headingEl = document.createElement("span");
+  headingEl.className = "export-toc-heading";
+  headingEl.textContent = t("本文目录");
+  const close = document.createElement("button");
+  close.type = "button";
+  close.className = "export-toc-close";
+  close.setAttribute("popovertarget", "export-toc-panel");
+  close.setAttribute("popovertargetaction", "hide");
+  close.setAttribute("aria-label", t("关闭"));
+  close.setAttribute("title", t("切换本文目录"));
+  close.innerHTML = icon("outline");
+  header.append(headingEl, close);
   const list = document.createElement("ol");
+  list.className = "export-toc-list";
   for (const heading of headings) {
     const item = document.createElement("li"),
       link = document.createElement("a");
@@ -85,8 +106,8 @@ export function headingList(host) {
     item.append(link);
     list.append(item);
   }
-  fold.append(title, list);
-  nav.append(fold);
+  panel.append(header, list);
+  nav.append(toggle, panel);
   return nav.outerHTML;
 }
 
@@ -122,6 +143,8 @@ export async function exportNote(format, { doc, toc = false }) {
         table.classList.add("folio-table-full");
       table.removeAttribute("tabindex");
     }
+    for (const check of host.querySelectorAll('.fm-check[data-on="true"]'))
+      check.classList.add("fm-check-on");
     for (const element of host.querySelectorAll("*")) {
       element.classList.remove("collapsed", "located");
       for (const attribute of [...element.attributes])
@@ -234,7 +257,7 @@ export async function exportNote(format, { doc, toc = false }) {
     const boldWeight = serif ? serif.strong.weight : emphasisWeight(wght);
     const headingWeight = serif ? serif.heading.weight : boldWeight;
     const navHtml = format === "html" && toc ? headingList(host) || null : null;
-    const usedText = host.textContent + (navHtml ? t("目录") : "");
+    const usedText = host.textContent + (navHtml ? t("本文目录") : "");
     // The serif pairing always embeds its bundled Latin faces, and its Chinese
     // faces (one per weight in use) once the Chinese file is on disk.
     const own = new Set(
@@ -262,9 +285,10 @@ export async function exportNote(format, { doc, toc = false }) {
       mathScaleCss +
       `\n.katex .cjk_fallback{font-family:${family}}` +
       (codeFamily ? `\ncode,pre{font-family:${codeFamily}}` : "") +
+      `\n:root{--strong-weight:${boldWeight}}` +
       (variable
-        ? `\nbody{font-family:${family};font-weight:${wght}} strong,b,th,summary{font-weight:${boldWeight}} h1,h2,h3,h4,h5,h6{font-weight:${headingWeight}}`
-        : `\nbody{font-family:${family};font-weight:${staticWeight};font-variation-settings:"wght" ${wght}} strong,b,th,summary{font-weight:${boldWeight};font-variation-settings:"wght" ${boldWeight}} h1,h2,h3,h4,h5,h6{font-weight:${headingWeight};font-variation-settings:"wght" ${headingWeight}} pre,.katex{font-variation-settings:normal}`);
+        ? `\nbody{font-family:${family};font-weight:${wght}} strong,b,th,summary{font-weight:${boldWeight}} h1,h2,h3,h4,h5,h6{font-weight:${headingWeight}} .fm-title{font-weight:${headingWeight}}`
+        : `\nbody{font-family:${family};font-weight:${staticWeight};font-variation-settings:"wght" ${wght}} strong,b,th,summary{font-weight:${boldWeight};font-variation-settings:"wght" ${boldWeight}} h1,h2,h3,h4,h5,h6{font-weight:${headingWeight};font-variation-settings:"wght" ${headingWeight}} .fm-title{font-weight:${headingWeight};font-variation-settings:"wght" ${headingWeight}} pre,.katex{font-variation-settings:normal}`);
     const readingStyle = ["relaxed", "standard", "compact"].includes(
       document.documentElement.dataset.readingStyle,
     )

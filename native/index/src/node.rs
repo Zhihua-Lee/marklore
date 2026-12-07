@@ -14,7 +14,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::{Arc, RwLock};
 
 /// Bumped when the binding's API changes; the loader checks it.
-pub const API: u32 = 1;
+pub const API: u32 = 2;
 
 #[napi]
 pub fn api_version() -> u32 {
@@ -94,6 +94,10 @@ fn found_object(env: &Env, path: &str, name: &str, f: &Found) -> Result<JsObject
     let mut o = env.create_object()?;
     o.set_named_property("path", env.create_string(path)?)?;
     o.set_named_property("name", env.create_string(name)?)?;
+    match &f.title {
+        Some(title) => o.set_named_property("title", env.create_string(title)?)?,
+        None => o.set_named_property("title", env.get_null()?)?,
+    }
     o.set_named_property("nameHit", env.get_boolean(f.name_hit)?)?;
     o.set_named_property("count", env.create_uint32(f.count)?)?;
     let mut hits = Vec::with_capacity(f.hits.len());

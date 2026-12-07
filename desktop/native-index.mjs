@@ -11,7 +11,7 @@ import { createLinkIndex } from "./link-index.mjs";
 import { parseQuery } from "./note-search.mjs";
 
 // The binding's apiVersion() this loader expects.
-export const API = 1;
+export const API = 2;
 const require = createRequire(import.meta.url);
 const appDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 

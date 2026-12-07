@@ -3,7 +3,7 @@
 
 use crate::parse::{parse_note, Anchor, Link};
 use crate::paths::{basename, path_key};
-use crate::search::{bare_name, rank, search_note, Found};
+use crate::search::{bare_name, is_index_name, leading_heading, rank, search_note_with_title, Found};
 use indexmap::IndexMap;
 use rayon::prelude::*;
 use std::time::UNIX_EPOCH;
@@ -15,6 +15,8 @@ pub struct Note {
     pub key: String,
     pub name: String,
     pub bare: String,
+    pub title: Option<String>,
+    pub title_line: Option<usize>,
     pub mtime: f64,
     pub text: String,
     pub lower: String,
@@ -27,11 +29,20 @@ impl Note {
     pub fn new(path: &str, mtime: f64, text: String) -> Note {
         let parsed = parse_note(&text, path);
         let name = basename(path);
+        let leading = leading_heading(&text);
+        let title_line = leading.as_ref().map(|h| h.line);
+        let title = if is_index_name(&name) {
+            None
+        } else {
+            leading.map(|h| h.title)
+        };
         Note {
             path: path.to_string(),
             key: path_key(path),
             bare: bare_name(&name),
             name,
+            title,
+            title_line,
             mtime,
             lower: text.to_lowercase(),
             text,
@@ -153,7 +164,16 @@ impl Store {
             .par_iter()
             .map(|p| {
                 let note = self.get(p)?;
-                search_note(&note.name, &note.text, &note.lower, terms, max_hits).map(|f| (note, f))
+                search_note_with_title(
+                    &note.name,
+                    &note.text,
+                    &note.lower,
+                    note.title.clone(),
+                    note.title_line,
+                    terms,
+                    max_hits,
+                )
+                .map(|f| (note, f))
             })
             .collect()
     }

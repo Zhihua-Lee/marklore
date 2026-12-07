@@ -24,6 +24,137 @@ static TICKS: LazyLock<Regex> = LazyLock::new(|| js::re(r"`+"));
 static SPACES: LazyLock<Regex> = LazyLock::new(|| js::re(r"\s+"));
 static ANGLE: LazyLock<Regex> = LazyLock::new(|| js::re(r"^<|>$"));
 
+static FRONT_START: LazyLock<Regex> = LazyLock::new(|| js::re(r"^---[ \t]*$"));
+static FRONT_END: LazyLock<Regex> = LazyLock::new(|| js::re(r"^(?:---|\.\.\.)[ \t]*$"));
+static SETEXT_EQ: LazyLock<Regex> = LazyLock::new(|| js::re(r"^ {0,3}=+[ \t]*$"));
+static NOT_SETEXT: LazyLock<Regex> =
+    LazyLock::new(|| js::re(r"^(?: {4,}|\t| {0,3}(?:[-*+>|#]|\d+[.)]|`{3}|~{3}))"));
+static TITLE_CODE: LazyLock<Regex> =
+    LazyLock::new(|| js::re(r"(`+)([^`]|[^`][\s\S]*?[^`])\1"));
+static TITLE_PAREN_MATH: LazyLock<Regex> = LazyLock::new(|| js::re(r"\\\(([\s\S]*?)\\\)"));
+static TITLE_DOLLAR_MATH: LazyLock<Regex> = LazyLock::new(|| js::re(r"\$\$([\s\S]*?)\$\$"));
+static TITLE_INLINE_MATH: LazyLock<Regex> =
+    LazyLock::new(|| js::re(r"(?<![\\$])\$(?!\s)([^$\n]*?[^\s\\])\$(?!\d)"));
+static TITLE_IMG: LazyLock<Regex> = LazyLock::new(|| js::re(r"!\[[^\]]*\]\([^)]*\)"));
+static TITLE_LINK: LazyLock<Regex> = LazyLock::new(|| js::re(r"\[([^\]]*)\]\([^)]*\)"));
+static TITLE_REF_LINK: LazyLock<Regex> = LazyLock::new(|| js::re(r"\[([^\]]*)\]\[[^\]]*\]"));
+static TITLE_TAG: LazyLock<Regex> =
+    LazyLock::new(|| js::re_i(r"<\/?[a-z][a-z0-9-]*(?:\s[^<>]*)?\/?>|<!--[\s\S]*?-->"));
+static TITLE_STRONG: LazyLock<Regex> = LazyLock::new(|| js::re(r"\*\*|__|~~|=="));
+static TITLE_EM_OPEN: LazyLock<Regex> =
+    LazyLock::new(|| js::re(r"(^|[^\p{L}\p{N}\\])[*_](?=\S)"));
+static TITLE_EM_CLOSE: LazyLock<Regex> =
+    LazyLock::new(|| js::re(r"(?<=\S)(?<!\\)[*_](?=$|[^\p{L}\p{N}])"));
+static TITLE_ESC: LazyLock<Regex> = LazyLock::new(|| js::re(r"\\([!-/:-@[-`{-~])"));
+static TITLE_KEEP: LazyLock<Regex> = LazyLock::new(|| js::re("\0(\\d+)\0"));
+
+/// desktop/folder-index.mjs `isIndexName`.
+pub fn is_index_name(name: &str) -> bool {
+    let lower = name.to_lowercase();
+    lower == "_目录.md" || lower == "summary.md"
+}
+
+pub struct LeadingHeading {
+    pub title: String,
+    pub line: usize,
+}
+
+fn front_lines(lines: &[&str]) -> usize {
+    if lines.len() < 3 || !FRONT_START.is_match(lines[0]).unwrap() {
+        return 0;
+    }
+    for (i, line) in lines.iter().enumerate().skip(2) {
+        if FRONT_END.is_match(line).unwrap() {
+            return i + 1;
+        }
+    }
+    0
+}
+
+/// desktop/note-names.mjs `plainTitle`.
+pub fn plain_title(raw: &str) -> String {
+    let mut kept: Vec<String> = Vec::new();
+    let keep = |kept: &mut Vec<String>, text: &str| {
+        kept.push(text.to_string());
+        format!("\0{}\0", kept.len() - 1)
+    };
+    let s = raw.replace('\0', "");
+    let s = TITLE_CODE
+        .replace_all(&s, |c: &fancy_regex::Captures| keep(&mut kept, js::trim(&c[2])))
+        .into_owned();
+    let s = TITLE_PAREN_MATH
+        .replace_all(&s, |c: &fancy_regex::Captures| keep(&mut kept, js::trim(&c[1])))
+        .into_owned();
+    let s = TITLE_DOLLAR_MATH
+        .replace_all(&s, |c: &fancy_regex::Captures| keep(&mut kept, js::trim(&c[1])))
+        .into_owned();
+    let s = TITLE_INLINE_MATH
+        .replace_all(&s, |c: &fancy_regex::Captures| keep(&mut kept, &c[1]))
+        .into_owned();
+    let s = js::replace_all(&TITLE_IMG, &s, "");
+    let s = TITLE_LINK
+        .replace_all(&s, |c: &fancy_regex::Captures| c[1].to_string())
+        .into_owned();
+    let s = TITLE_REF_LINK
+        .replace_all(&s, |c: &fancy_regex::Captures| c[1].to_string())
+        .into_owned();
+    let s = js::replace_all(&TITLE_TAG, &s, "");
+    let s = js::replace_all(&TITLE_STRONG, &s, "");
+    let s = TITLE_EM_OPEN
+        .replace_all(&s, |c: &fancy_regex::Captures| c[1].to_string())
+        .into_owned();
+    let s = js::replace_all(&TITLE_EM_CLOSE, &s, "");
+    let s = TITLE_ESC
+        .replace_all(&s, |c: &fancy_regex::Captures| c[1].to_string())
+        .into_owned();
+    let s = TITLE_KEEP
+        .replace_all(&s, |c: &fancy_regex::Captures| {
+            kept[c[1].parse::<usize>().unwrap()].clone()
+        })
+        .into_owned();
+    let s = js::replace_all(&SPACES, &s, " ");
+    js::trim(&s).to_string()
+}
+
+/// desktop/note-names.mjs `leadingHeading`.
+pub fn leading_heading(text: &str) -> Option<LeadingHeading> {
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let lines = js::split_lines(text);
+    let mut i = front_lines(&lines);
+    while i < lines.len() && js::trim(lines[i]).is_empty() {
+        i += 1;
+    }
+    if i >= lines.len() {
+        return None;
+    }
+    let line = lines[i];
+    if let Some(c) = atx(line) {
+        if c.get(1).unwrap().as_str().len() == 1 {
+            let raw = js::trim(c.get(2).map_or("", |m| m.as_str()));
+            let title = plain_title(raw);
+            return if title.is_empty() {
+                None
+            } else {
+                Some(LeadingHeading { title, line: i })
+            };
+        }
+        return None;
+    }
+    if i + 1 < lines.len()
+        && SETEXT_EQ.is_match(lines[i + 1]).unwrap()
+        && !NOT_SETEXT.is_match(line).unwrap()
+    {
+        let raw = js::trim(line);
+        let title = plain_title(raw);
+        return if title.is_empty() {
+            None
+        } else {
+            Some(LeadingHeading { title, line: i })
+        };
+    }
+    None
+}
+
 /// What a line reads as once rendered (note-search.mjs `readable`).
 pub fn readable(line: &str, targets: bool) -> String {
     let mut line = line.to_string();
@@ -197,9 +328,40 @@ pub struct Hit {
 }
 
 pub struct Found {
+    pub title: Option<String>,
     pub name_hit: bool,
     pub count: u32,
     pub hits: Vec<Hit>,
+}
+
+struct Heading {
+    level: usize,
+    text: String,
+    is_title: bool,
+}
+
+fn push_heading(stack: &mut Vec<Heading>, heading: Option<Heading>) {
+    let Some(heading) = heading else { return };
+    while stack.last().is_some_and(|top| top.level >= heading.level) {
+        stack.pop();
+    }
+    if !heading.text.is_empty() {
+        stack.push(heading);
+    }
+}
+
+fn stack_section(stack: &[Heading]) -> String {
+    let slice = if stack.len() > 1 && stack[0].is_title {
+        &stack[1..]
+    } else {
+        stack
+    };
+    slice
+        .iter()
+        .map(|item| item.text.as_str())
+        .filter(|text| !text.is_empty())
+        .collect::<Vec<_>>()
+        .join(" › ")
 }
 
 /// note-search.mjs `searchNote`: None when a term is missing.
@@ -212,14 +374,52 @@ pub fn search_note(name: &str, text: &str, lower_text: &str, terms: &[String], m
     {
         return None;
     }
+    let leading = leading_heading(text);
+    let title_line = leading.as_ref().map(|h| h.line);
+    let title = if is_index_name(name) {
+        None
+    } else {
+        leading.map(|h| h.title)
+    };
+    search_note_loaded(&bare, text, title, title_line, terms, max_hits)
+}
+
+pub(crate) fn search_note_with_title(
+    name: &str,
+    text: &str,
+    lower_text: &str,
+    title: Option<String>,
+    title_line: Option<usize>,
+    terms: &[String],
+    max_hits: usize,
+) -> Option<Found> {
+    let bare = bare_name(name);
+    if terms.is_empty()
+        || !terms
+            .iter()
+            .all(|t| bare.contains(t.as_str()) || memmem::find(lower_text.as_bytes(), t.as_bytes()).is_some())
+    {
+        return None;
+    }
+    search_note_loaded(&bare, text, title, title_line, terms, max_hits)
+}
+
+fn search_note_loaded(
+    bare: &str,
+    text: &str,
+    title: Option<String>,
+    title_line: Option<usize>,
+    terms: &[String],
+    max_hits: usize,
+) -> Option<Found> {
     let mut hits: Vec<(Hit, usize)> = Vec::new();
     let mut fence: Option<String> = None;
-    let mut section = String::new();
+    let mut stack: Vec<Heading> = Vec::new();
     let mut count = 0u32;
     for (i, line) in js::split_lines(text).into_iter().enumerate() {
         let open = fence_open(line);
         let open = open.as_ref().map(|c| c.get(1).unwrap().as_str());
-        let mut heading: Option<String> = None;
+        let mut heading: Option<Heading> = None;
         if let Some(f) = &fence {
             if let Some(o) = open {
                 if o.as_bytes()[0] == f.as_bytes()[0] && o.len() >= f.len() {
@@ -229,13 +429,16 @@ pub fn search_note(name: &str, text: &str, lower_text: &str, terms: &[String], m
         } else if let Some(o) = open {
             fence = Some(o.to_string());
         } else if let Some(c) = atx(line) {
-            heading = Some(readable(c.get(2).map_or("", |m| m.as_str()), false));
+            let level = c.get(1).unwrap().as_str().len();
+            heading = Some(Heading {
+                level,
+                text: readable(c.get(2).map_or("", |m| m.as_str()), false),
+                is_title: level == 1 && title_line == Some(i),
+            });
         }
         let lower = line.to_lowercase();
         if !terms.iter().any(|t| lower.contains(t.as_str())) {
-            if let Some(h) = heading {
-                section = h;
-            }
+            push_heading(&mut stack, heading);
             continue;
         }
         let raw = occurrences(&lower, terms);
@@ -256,21 +459,20 @@ pub fn search_note(name: &str, text: &str, lower_text: &str, terms: &[String], m
             Hit {
                 line: i as u32 + 1,
                 column: raw[0].0 as u32 + 1,
-                section: if heading.is_some() { String::new() } else { section.clone() },
+                section: if heading.is_some() { String::new() } else { stack_section(&stack) },
                 heading: heading.is_some(),
                 snippet: snippet(&display, &ranges),
             },
             distinct,
         ));
-        if let Some(h) = heading {
-            section = h;
-        }
+        push_heading(&mut stack, heading);
     }
     let name_hit = terms.iter().all(|t| bare.contains(t.as_str()));
     hits.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.line.cmp(&b.0.line)));
     hits.truncate(max_hits);
     hits.sort_by(|a, b| a.0.line.cmp(&b.0.line));
     Some(Found {
+        title,
         name_hit,
         count,
         hits: hits.into_iter().map(|(h, _)| h).collect(),
@@ -296,5 +498,92 @@ mod tests {
         assert_eq!(rank("note", &text.to_lowercase(), &terms), Some(20 + 3));
         assert_eq!(rank("proof", &text.to_lowercase(), &terms), Some(1000 + 20 + 3));
         assert_eq!(rank("x", "y", &terms), None);
+    }
+
+    #[test]
+    fn title_and_plain_title() {
+        assert_eq!(plain_title("关于 $x^2$ 的**性质**"), "关于 x^2 的性质");
+        assert_eq!(plain_title("[链接](a.md) 与 `code` 与 <b>粗</b>"), "链接 与 code 与 粗");
+        assert_eq!(plain_title("a\\*b\\_c *斜体* snake_case"), "a*b_c 斜体 snake_case");
+        assert_eq!(plain_title("价格 $5 和 $6"), "价格 $5 和 $6");
+        assert_eq!(plain_title("![图](a.png)标题"), "标题");
+        assert_eq!(plain_title("用 `<div>` 和 `a*b*c`"), "用 <div> 和 a*b*c");
+        assert_eq!(plain_title("$a_1 * b_2$ 的**和**"), "a_1 * b_2 的和");
+        assert_eq!(plain_title("`__init__` 方法"), "__init__ 方法");
+        assert_eq!(plain_title(r"\\ \* \` \_ \[ \] \~"), r"\ * ` _ [ ] ~");
+
+        let h1 = leading_heading("\u{feff}---\ntitle: x\n---\n\n#   第一章：极限  #\n").unwrap();
+        assert_eq!((h1.title, h1.line), ("第一章：极限".into(), 4));
+        let setext = leading_heading("Setext\n===\n").unwrap();
+        assert_eq!((setext.title, setext.line), ("Setext".into(), 0));
+        assert!(leading_heading("正文\n\n# 后来的标题").is_none());
+        assert!(leading_heading("## 二级").is_none());
+        assert!(leading_heading("#\n").is_none());
+        assert!(leading_heading("    code\n===\n").is_none());
+        assert!(leading_heading("---\n---\n# 标题\n").is_none());
+
+        assert!(is_index_name("_目录.md"));
+        assert!(is_index_name("summary.md"));
+        assert!(is_index_name("SUMMARY.MD"));
+        assert!(!is_index_name("notes.md"));
+    }
+
+    #[test]
+    fn nested_sections_and_index_title() {
+        let text = [
+            "# Title",
+            "",
+            "top match",
+            "",
+            "## Part 1",
+            "",
+            "first match",
+            "",
+            "## Part 2",
+            "",
+            "### Part 2.1",
+            "",
+            "deep match",
+            "",
+            "### Part 2.2",
+            "",
+            "sibling match",
+            "",
+            "## ",
+            "",
+            "after empty match",
+            "",
+            "## Part 3",
+            "",
+            "reset match",
+            "",
+            "# Second",
+            "",
+            "## Under Second",
+            "",
+            "second match",
+        ]
+        .join("\n");
+        let terms = vec!["match".to_string()];
+        let found = search_note("nest.md", &text, &text.to_lowercase(), &terms, 50).unwrap();
+        assert_eq!(found.title.as_deref(), Some("Title"));
+        let sections: Vec<&str> = found.hits.iter().map(|h| h.section.as_str()).collect();
+        assert_eq!(
+            sections,
+            vec![
+                "Title",
+                "Part 1",
+                "Part 2 › Part 2.1",
+                "Part 2 › Part 2.2",
+                "Title",
+                "Part 3",
+                "Second › Under Second",
+            ]
+        );
+
+        let idx_text = "# Index Title\n\n## Section\n\nbody match\n";
+        let idx_found = search_note("_目录.md", idx_text, &idx_text.to_lowercase(), &terms, 50).unwrap();
+        assert_eq!(idx_found.title, None);
+        assert_eq!(idx_found.hits[0].section, "Section");
     }
 }

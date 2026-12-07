@@ -293,7 +293,9 @@ test("parseBlocks turns mermaid fences into diagram raw blocks", () => {
   assert.equal(nodes[0].attrs.kind, "diagram");
   assert.equal(nodes[0].attrs.source, src);
 
-  const nested = parseBlocks("- item\n\n  ```mermaid\n  flowchart LR\n    A --> B\n  ```");
+  const nested = parseBlocks(
+    "- item\n\n  ```mermaid\n  flowchart LR\n    A --> B\n  ```",
+  );
   const child = nested[0].firstChild.child(1);
   assert.equal(child.type.name, "raw_block");
   assert.equal(child.attrs.kind, "diagram");

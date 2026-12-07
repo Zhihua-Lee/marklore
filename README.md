@@ -8,8 +8,8 @@ English · [简体中文](README.zh-CN.md)
 
 **A Markdown knowledge base for Windows: AI drafts your notes, you refine and mark them up. Plain files on your disk, and a reader worth spending hours in.**
 
-[![CI](https://github.com/Zhihua-Lee/marklore/actions/workflows/ci.yml/badge.svg)](https://github.com/Zhihua-Lee/marklore/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/Zhihua-Lee/marklore?label=release)](https://github.com/Zhihua-Lee/marklore/releases/latest)
+[![CI](https://github.com/eigenfold/marklore/actions/workflows/ci.yml/badge.svg)](https://github.com/eigenfold/marklore/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/eigenfold/marklore?label=release)](https://github.com/eigenfold/marklore/releases/latest)
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-285e50)
 [![License: MIT](https://img.shields.io/badge/license-MIT-285e50)](LICENSE)
 
@@ -137,7 +137,7 @@ The library lists the folders you opened, and the open note's folder opens where
 
 ## Install
 
-Download from the [latest release](https://github.com/Zhihua-Lee/marklore/releases/latest). Neither option needs administrator rights.
+Download from the [latest release](https://github.com/eigenfold/marklore/releases/latest). Neither option needs administrator rights.
 
 - **Installer** (`Marklore-Setup-vX.Y.Z-x64.exe`): adds Start menu and desktop shortcuts and an entry in `Settings → Apps` for uninstalling. You can choose the folder, for example on `D:`.
 - **Zip** (`Marklore-vX.Y.Z-win-x64.zip`): no installation. **Extract the whole archive** to any folder and run `Marklore.exe` there. Keep the DLLs, `resources` and `locales` next to the EXE; do not copy the EXE alone.
@@ -190,7 +190,7 @@ Marklore is a **Windows desktop preview** (Windows 10 / 11, x64). A macOS build 
 The development baseline is **Windows, Node.js 24 and pnpm 11**. Installing dependencies needs the internet once; the built app then works offline.
 
 ```powershell
-git clone https://github.com/Zhihua-Lee/marklore.git
+git clone https://github.com/eigenfold/marklore.git
 cd marklore
 pnpm install --frozen-lockfile
 pnpm build

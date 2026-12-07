@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Independent offline Markdown notebook for Windows",
-  "author": "Zhihua-Lee",
+  "author": "eigenfold",
   "license": "MIT",
   "main": "desktop/main.mjs",
   "packageManager": "pnpm@11.19.0",

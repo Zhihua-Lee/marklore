@@ -8,8 +8,8 @@
 
 **Windows 上的 Markdown 知识库：AI 打初稿，你来细修和批注。笔记是你磁盘上的普通文件，阅读体验值得你长时间停留。**
 
-[![CI](https://github.com/Zhihua-Lee/marklore/actions/workflows/ci.yml/badge.svg)](https://github.com/Zhihua-Lee/marklore/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/Zhihua-Lee/marklore?label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC)](https://github.com/Zhihua-Lee/marklore/releases/latest)
+[![CI](https://github.com/eigenfold/marklore/actions/workflows/ci.yml/badge.svg)](https://github.com/eigenfold/marklore/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/eigenfold/marklore?label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC)](https://github.com/eigenfold/marklore/releases/latest)
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-285e50)
 [![License: MIT](https://img.shields.io/badge/license-MIT-285e50)](LICENSE)
 
@@ -137,7 +137,7 @@
 
 ## 安装
 
-从[最新版本](https://github.com/Zhihua-Lee/marklore/releases/latest)下载，两种方式都不需要管理员权限：
+从[最新版本](https://github.com/eigenfold/marklore/releases/latest)下载，两种方式都不需要管理员权限：
 
 - **安装包**（`Marklore-Setup-vX.Y.Z-x64.exe`）：创建开始菜单和桌面快捷方式，可在 `设置 → 应用` 中卸载。安装位置可以自选，例如放在 `D:` 盘。
 - **压缩包**（`Marklore-vX.Y.Z-win-x64.zip`）：免安装。**解压整个压缩包**到任意文件夹，运行其中的 `Marklore.exe`。DLL、`resources` 和 `locales` 要和 EXE 放在一起，不要只复制 EXE。
@@ -190,7 +190,7 @@ Marklore 目前是 **Windows 桌面预览版**（Windows 10 / 11，x64）。macO
 开发基线为 **Windows、Node.js 24 和 pnpm 11**。安装依赖时需要联网一次，构建出的程序之后完全离线运行。
 
 ```powershell
-git clone https://github.com/Zhihua-Lee/marklore.git
+git clone https://github.com/eigenfold/marklore.git
 cd marklore
 pnpm install --frozen-lockfile
 pnpm build

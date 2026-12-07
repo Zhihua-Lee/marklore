@@ -2876,7 +2876,7 @@ THE SOFTWARE.
 
 ==============================================================================
 
-Marklore — reading fonts downloaded on request (release fonts-v1 of Zhihua-Lee/marklore)
+Marklore — reading fonts downloaded on request (release fonts-v1 of eigenfold/marklore)
 These files are not part of the program; Marklore downloads them when a font that uses them is chosen.
 
 Noto Sans SC 2.004-H2 (NotoSansSC-VF.ttf)

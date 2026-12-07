@@ -1073,7 +1073,7 @@ else {
             case "updatePage":
               await shell.openExternal(
                 updater.status().page ||
-                  "https://github.com/Zhihua-Lee/marklore/releases/latest",
+                  "https://github.com/eigenfold/marklore/releases/latest",
               );
               break;
             case "updateApply": {

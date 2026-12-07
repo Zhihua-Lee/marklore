@@ -14,7 +14,7 @@ import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const repo = "Zhihua-Lee/marklore";
+const repo = "eigenfold/marklore";
 const workflow = "Native index";
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const args = process.argv.slice(2);

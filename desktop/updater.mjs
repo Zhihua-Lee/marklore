@@ -16,7 +16,7 @@ import { t } from "./i18n.mjs";
 // files (app.asar and the documents beside the program, a few MB) instead of
 // the whole package.
 export const feedUrl =
-  "https://api.github.com/repos/Zhihua-Lee/marklore/releases/latest";
+  "https://api.github.com/repos/eigenfold/marklore/releases/latest";
 const execute = promisify(execFile);
 // Electron reads a path through an .asar file as a path into that archive, so
 // removing an unpacked update (it holds resources/app.asar) never finished

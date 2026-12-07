@@ -9,7 +9,7 @@
 // it at a local copy (FOLIO_FONTS_FEED).
 
 export const FONT_FEED =
-  "https://github.com/Zhihua-Lee/marklore/releases/download/fonts-v1/";
+  "https://github.com/eigenfold/marklore/releases/download/fonts-v1/";
 export const MANIFEST_NAME = "fonts.json";
 
 // One entry per file. `family` is the name the page registers it under (its
